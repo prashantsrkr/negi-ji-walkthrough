@@ -23,12 +23,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Publish only the page and its baked lighting; the bake tool stays out.
+      # Publish only the page, its baked lighting and its textures; the tools stay out.
       - name: Build site folder
         run: |
           mkdir _site
           cp walkthrough/index.html _site/
           cp -r walkthrough/lightmaps _site/
+          cp -r walkthrough/textures _site/
           echo "folioi.in" > _site/CNAME
           touch _site/.nojekyll
 
