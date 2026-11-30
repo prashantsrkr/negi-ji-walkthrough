@@ -855,6 +855,38 @@
         }
       ]
     },
+    "marble_bust_01": {
+      "file": "marble_bust_01.glb",
+      "dimensionsMm": [
+        271.7496156692505,
+        299.713671207428,
+        514.9431824684143
+      ],
+      "page": "https://polyhaven.com/a/marble_bust_01",
+      "quality": [
+        {
+          "kind": "color",
+          "size": "1024x1024",
+          "psnr": 43.71,
+          "webpPsnr": 40.97,
+          "rdo": 1.25
+        },
+        {
+          "kind": "linear",
+          "size": "1024x1024",
+          "psnr": 44.17,
+          "webpPsnr": 41.07,
+          "rdo": 1.25
+        },
+        {
+          "kind": "normal",
+          "size": "1024x1024",
+          "psnr": 44.43,
+          "webpPsnr": 40.18,
+          "rdo": 0.4
+        }
+      ]
+    },
     "carved_wooden_plate": {
       "file": "carved_wooden_plate.glb",
       "dimensionsMm": [

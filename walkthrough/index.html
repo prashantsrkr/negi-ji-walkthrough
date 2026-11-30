@@ -1138,10 +1138,12 @@
           group = null,
           open = true,
           name = "door",
+          style = null, // "entry": the main entrance door (see entryLeaf)
         } = {},
       ) {
         W(x1, z1, x2, z2, DOOR_H, WALL_TOP);
-        frameAround(x1, z1, x2, z2);
+        if (style === "entry") entryFrame(x1, z1, x2, z2);
+        else frameAround(x1, z1, x2, z2);
         openRects.push({ r: [x1, z1, x2, z2], t: "door" });
         const alongZ = z2 - z1 > x2 - x1,
           w = alongZ ? z2 - z1 : x2 - x1;
@@ -1172,6 +1174,8 @@
         pivot.position.set(hx, 0, hz);
         pivot.userData.dynamic = true; // animated: never merged into a static batch
         scene.add(pivot);
+        if (style === "entry") entryLeaf(pivot, lw);
+        else {
         const leaf = new THREE.Mesh(
           new THREE.BoxGeometry(lw, DOOR_H - 0.16, 0.14),
           M.door,
@@ -1196,6 +1200,7 @@
           h.position.set(lw - 0.35, 3.4, s * 0.12);
           pivot.add(h);
         }
+        }
         const a0 = Math.atan2(-cd[1], cd[0]);
         let d = Math.atan2(-od[1], od[0]) - a0;
         while (d > Math.PI) d -= 2 * Math.PI;
@@ -1217,6 +1222,64 @@
         door.apply();
         doors.push(door);
         return door;
+      }
+      /* The main entrance (after the reference): one walnut leaf read as a narrow and a wide section,
+         with inlaid grooves that run across the narrow section and turn, in concentric quarter-arcs,
+         into vertical lines down the wide one; a split half-moon brass pull on the seam and a smart
+         lock. It is hinged on the narrow side and opens as one. */
+      const ENTRY = {
+        veneer: new THREE.MeshStandardMaterial({ map: grainTex(26, 46, 38, 33), roughness: 0.5 }),
+        groove: std(0x3b2313, 0.7),
+        brass: std(0xb8925a, 0.32, 1),
+        lock: std(0x161616, 0.3, 0.3),
+      };
+      function entryFrame(x1, z1, x2, z2) {
+        // a deep walnut box frame: jambs and head lining the opening, with a slim face on both sides
+        const t = 0.12;
+        for (const [a, b] of [[z1, z1 + t], [z2 - t, z2]]) uvBox(x1 - 0.06, a, x2 + 0.06, b, 0, DOOR_H + t, ENTRY.veneer);
+        uvBox(x1 - 0.06, z1, x2 + 0.06, z2, DOOR_H, DOOR_H + t, ENTRY.veneer);
+      }
+      function entryLeaf(pivot, lw) {
+        const H = DOOR_H - 0.16,
+          T = 0.16,
+          ns = lw * 0.36, // the narrow section
+          y0 = 0.02;
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(lw, H, T), ENTRY.veneer);
+        worldUV(leaf.geometry, lw, H, T, ENTRY.veneer);
+        leaf.position.set(lw / 2, y0 + H / 2, 0);
+        pivot.add(leaf);
+        const add = (geo, x, y, z, mat = ENTRY.groove) => {
+          const m = new THREE.Mesh(geo, mat);
+          m.position.set(x, y, z);
+          pivot.add(m);
+          return m;
+        };
+        const R0 = 0.42,
+          dR = 0.16,
+          N = 6,
+          yc = y0 + H - 0.3 - (R0 + dR * (N - 1)), // centre of the arcs, on the seam
+          g = 0.022; // groove width
+        for (const s of [-1, 1]) {
+          const z = s * (T / 2 + 0.004);
+          add(new THREE.BoxGeometry(0.014, H - 0.02, 0.008), ns, y0 + H / 2, z); // the seam
+          for (let i = 0; i < N; i++) {
+            const r = R0 + i * dR;
+            add(new THREE.BoxGeometry(ns - 0.12, g, 0.008), 0.06 + (ns - 0.12) / 2, yc + r, z); // across the narrow section
+            const arc = add(new THREE.TorusGeometry(r, g / 2, 4, 28, Math.PI / 2), ns, yc, z); // the turn
+            arc.scale.z = 0.4;
+            add(new THREE.BoxGeometry(g, yc - y0 - 0.12, 0.008), ns + r, (yc + y0 + 0.12) / 2, z); // down the wide section
+          }
+          // split half-moon pull: one half on each side of the seam, standing off the face
+          for (const side of [-1, 1]) {
+            const sh = new THREE.Shape();
+            sh.absarc(0, 0, 0.42, side < 0 ? Math.PI / 2 : -Math.PI / 2, side < 0 ? (3 * Math.PI) / 2 : Math.PI / 2, false);
+            const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.05, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 2, curveSegments: 24 });
+            const m = add(geo, ns + side * 0.02, 3.05, s * (T / 2 + 0.06), ENTRY.brass);
+            if (s < 0) m.rotation.y = Math.PI;
+            add(new THREE.CylinderGeometry(0.025, 0.025, 0.06, 10), ns + side * 0.2, 3.05, s * (T / 2 + 0.03), ENTRY.brass).rotation.x = Math.PI / 2;
+          }
+          add(new THREE.BoxGeometry(0.13, 0.36, 0.05), ns + 0.16, 4.15, s * (T / 2 + 0.025), ENTRY.lock); // smart lock
+        }
       }
       function SLIDE(
         x1,
@@ -1600,17 +1663,11 @@
       W(9.25, 17.75, 13.25, 18.5);
       // Toilet 1 / staircase east wall facing lobby
       W(9.75, 18.5, 10.5, 41.25);
-      DOOR(9.75, 41.25, 10.5, 43.25, {
+      DOOR(9.75, 41.25, 10.5, 45.25, {
         hinge: "start",
         swing: 1,
-        group: "stair",
-        name: "stair hall double door",
-      });
-      DOOR(9.75, 43.25, 10.5, 45.25, {
-        hinge: "end",
-        swing: 1,
-        group: "stair",
-        name: "stair hall double door",
+        name: "main entrance door",
+        style: "entry",
       });
       W(9.75, 45.25, 10.5, 45.875);
       // Toilet 1 shaft
@@ -4227,13 +4284,130 @@
       wallWC(6.75, 50.1, "E");
       plant(6.95, 48.0, "small", 0.6, 2.62, L.potStone, false);
 
-      // ---- Lobby lounge: library wall ----
-      bookshelf([21.4, 38.6, 22.625, 47.6], "W", 8.2, 6);
-      registerReplace(loungeChair(19.3, 43.1, "E", 2.5, L.velvetRust), "mid_century_lounge_chair", 2.8);
-      floorLamp(19.0, 40.9);
-      coffeeRound(19.3, 45.2, 0.45, 1.9, L.nero);
-      softRug([17.6, 39.9, 21.3, 46.4], "abstract", "#d9ccb6", "#8c6a4a", 47);
-      plant(21.9, 49.3, "palm", 1.1, 0, L.potBlack);
+      // ---- Entry console wall (facing the main entrance), after the reference ----
+      {
+        const WX = 22.625, // the wall; everything faces -X, towards the door
+          za = 39.3,
+          zb = 47.2,
+          zm = (za + zb) / 2,
+          LACQ = std(0xe4ded4, 0.45),
+          TOP = std(0x3a3633, 0.4),
+          LED = glowMat(0xffd2a0, 1.4),
+          g = grp(0, 0);
+        // wood plank wainscot, alternate planks a touch proud
+        const pw = 0.42;
+        for (let z = za, i = 0; z < zb - 0.01; z += pw, i++) uvBox(WX - (i % 2 ? 0.1 : 0.075), z, WX, Math.min(z + pw - 0.01, zb), 0, 3.6, L.teak);
+        // LED ledge on top of the wainscot, washing the panel above
+        boxMesh(WX - 0.16, za, WX, zb, 3.6, 3.65, L.teak);
+        const ledge = boxMesh(WX - 0.15, za + 0.05, WX - 0.11, zb - 0.05, 3.65, 3.68, LED);
+        // microcement panel above: mottled, lit from the ledge (follows the LED fixture)
+        const cement = makeTex(512, 6, (c, n, r) => {
+          c.fillStyle = "#c8c0b5";
+          c.fillRect(0, 0, n, n);
+          for (let i = 0; i < 260; i++) {
+            const x = r() * n,
+              y = r() * n,
+              rad = 10 + r() * 60,
+              v = r() < 0.5 ? 255 : 120,
+              gr = c.createRadialGradient(x, y, 0, x, y, rad);
+            gr.addColorStop(0, `rgba(${v},${v - 8},${v - 18},0.07)`);
+            gr.addColorStop(1, "rgba(0,0,0,0)");
+            c.fillStyle = gr;
+            c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+          }
+        }, 61);
+        const CEMENT = new THREE.MeshStandardMaterial({ map: cement, roughness: 0.85 });
+        CEMENT.defines = { WALL_WASH: "" };
+        CEMENT.onBeforeCompile = (sh) => {
+          sh.uniforms.uWashOn = { get value() { return ledge.material.emissiveIntensity / 1.4 / 1.5; } };
+          sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vWashY;").replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvWashY = (modelMatrix * vec4(transformed, 1.0)).y;");
+          sh.fragmentShader = sh.fragmentShader
+            .replace("#include <common>", "#include <common>\nvarying float vWashY;\nuniform float uWashOn;")
+            .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ float w = pow(1.0 - smoothstep(3.65, 7.5, vWashY), 1.8); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.82, 0.62) * 0.5 * w * uWashOn; }");
+        };
+        uvBox(WX - 0.05, za, WX, zb, 3.65, CEIL, CEMENT);
+        // circular art plates, 3 x 3 with one missing
+        const plateArt = (seed) =>
+          makeTex(256, 1, (c, n, r) => {
+            const pal = [["#e9e3d8", "#2b2a28", "#b08a55"], ["#cdb48a", "#7c5a36", "#efe8dc"], ["#a65f3b", "#3e2f25", "#d9b27a"], ["#d8d2c6", "#8a8f86", "#c49a56"]][seed % 4];
+            c.fillStyle = pal[0];
+            c.fillRect(0, 0, n, n);
+            c.fillStyle = pal[1];
+            if (seed % 3 === 0) c.fillRect(0, 0, n * (0.3 + r() * 0.3), n);
+            else {
+              c.beginPath();
+              c.ellipse(n * r(), n * (0.3 + r() * 0.5), n * 0.6, n * 0.3, r() * 3, 0, Math.PI * 2);
+              c.fill();
+            }
+            c.strokeStyle = pal[2];
+            c.globalAlpha = 0.85;
+            for (let i = 0; i < 14; i++) {
+              c.lineWidth = 1 + r() * 4;
+              c.beginPath();
+              const y = n * r();
+              c.moveTo(0, y);
+              c.bezierCurveTo(n * 0.3, y + (r() - 0.5) * 60, n * 0.7, y + (r() - 0.5) * 60, n, y + (r() - 0.5) * 40);
+              c.stroke();
+            }
+          }, 70 + seed);
+        let k = 0;
+        for (let row = 0; row < 3; row++)
+          for (let col = 0; col < 3; col++) {
+            if (row === 2 && col === 2) continue;
+            const pl = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.05, 40), [std(0x2a2623, 0.5), new THREE.MeshStandardMaterial({ map: plateArt(k++), roughness: 0.35 }), std(0x2a2623, 0.5)]);
+            pl.rotation.z = Math.PI / 2;
+            pl.position.set(WX - 0.1, 7.6 - row * 1.05, zm - 1.45 + col * 1.05);
+            scene.add(pl);
+          }
+        // the sideboard: rounded-top door fronts, a drawer over a fluted door, dark top, black legs
+        const s1 = zm - 3.0,
+          s2 = zm + 2.6,
+          dx = 1.45,
+          xf = WX - dx;
+        for (const z of [s1 + 0.15, s2 - 0.15]) for (const x of [WX - 0.15, xf + 0.15]) boxMesh(x - 0.03, z - 0.03, x + 0.03, z + 0.03, 0, 0.4, L.blackMetal);
+        uvBox(xf + 0.03, s1, WX, s2, 0.4, 2.62, LACQ);
+        uvBox(xf - 0.03, s1 - 0.04, WX, s2 + 0.04, 2.62, 2.7, TOP);
+        const front = (a, b, y1, y2, round) => {
+          const w = b - a,
+            h = y2 - y1,
+            r = round ? Math.min(0.32, w / 2) : 0.01,
+            sh = new THREE.Shape();
+          sh.moveTo(0, 0);
+          sh.lineTo(w, 0);
+          sh.lineTo(w, h - r);
+          sh.absarc(w - r, h - r, r, 0, Math.PI / 2, false);
+          sh.lineTo(r, h);
+          sh.absarc(r, h - r, r, Math.PI / 2, Math.PI, false);
+          sh.lineTo(0, 0);
+          const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: false, curveSegments: 16 });
+          geo.rotateY(-Math.PI / 2); // shape x -> world z, faces -X
+          const m = new THREE.Mesh(geo, LACQ);
+          m.position.set(xf + 0.03, y1, a);
+          scene.add(m);
+          return m;
+        };
+        const dw = (s2 - s1) / 4,
+          gap = 0.02;
+        front(s1 + gap, s1 + dw - gap, 2.0, 2.58, true); // drawer
+        front(s1 + gap, s1 + dw - gap, 0.44, 1.96, false); // fluted door under it
+        for (let z = s1 + 0.2; z < s1 + dw - 0.12; z += 0.11) boxMesh(xf - 0.012, z - 0.006, xf, z + 0.006, 0.5, 1.9, std(0x8a847a, 0.6));
+        for (let i = 1; i < 4; i++) front(s1 + i * dw + gap, s1 + (i + 1) * dw - gap, 0.44, 2.58, true);
+        colliders.push({ x1: xf - 0.03, z1: s1, x2: WX, z2: s2, y1: 0, y2: 2.7 });
+        // two small figurines (the bust is a model, see CLUTTER)
+        lathe(g, [[0, 0], [0.07, 0], [0.06, 0.3], [0.08, 0.45], [0.05, 0.62], [0.07, 0.72], [0, 0.78]], WX - 0.7, 2.7, zm - 1.7, L.ceramicDark, 18);
+        lathe(g, [[0, 0], [0.07, 0], [0.06, 0.22], [0.08, 0.36], [0.05, 0.5], [0.06, 0.58], [0, 0.62]], WX - 0.7, 2.7, zm - 1.3, L.ceramic, 18);
+        // slim black pendant at the right and ceiling spots on the wall
+        boxMesh(WX - 1.1, zb - 0.62, WX - 1.08, zb - 0.6, 6.9, CEIL, L.blackMetal);
+        lcyl(g, 0.12, 0.12, 1.3, WX - 1.09, 6.3, zb - 0.61, L.blackMetal, 20);
+        lcyl(g, 0.1, 0.1, 0.03, WX - 1.09, 5.64, zb - 0.61, LED, 16);
+        for (const z of [zm - 2.6, zm, zm + 2.6]) {
+          const sp = lcyl(g, 0.13, 0.13, 0.4, WX - 1.6, CEIL - 0.25, z, L.blackMetal, 16);
+          sp.rotation.z = -0.5;
+        }
+        // plants on both sides of the sideboard
+        plant(WX - 0.75, s1 - 0.75, "fiddle", 1.0, 0, L.potStone);
+        plant(WX - 0.75, s2 + 0.75, "fiddle", 1.0, 0, L.potStone);
+      }
       plant(10.9, 52.9, "monstera", 0.9, 0, L.potStone);
       art(10.125, 51.2, "E", 2.6, 3.0, 5.2, 49, PAL.earth);
       art(0, 43.3, "E", 2.6, 3.4, 5.2, 51, PAL.warm); // stair hall
@@ -5776,10 +5950,13 @@
           ],
         },
         {
-          n: "Library floor lamp",
+          n: "Entry console lights",
           room: "lobby",
           w: 0.3,
-          pick: [[19.0, 5.35, 40.9, 0.8]],
+          pick: [
+            [22.5, 3.67, 43.25, 4.2], // LED ledge over the wainscot
+            [21.54, 5.64, 46.59, 0.5], // the slim pendant
+          ],
         },
         {
           n: "Vanity mirror light",
@@ -6867,6 +7044,7 @@
         { id: "ceramic_vase_02", at: [27.1, 24.2], y: 2.9, s: 0.8 },
         // entry console: a row of books between the lamp and the vase
         { id: "book_encyclopedia_set_01", at: [11.1, 24.4], y: 3.0, yaw: Math.PI / 2, s: 0.7 },
+        { id: "marble_bust_01", at: [21.95, 42.4], y: 2.7, yaw: -Math.PI / 2 }, // entry console
         // pooja: brass vases
         { id: "brass_vase_01", at: [15.2, 3.85], y: 2.62, s: 0.6 },
         { id: "brass_vase_02", at: [17.55, 3.85], y: 2.62, s: 0.6 },

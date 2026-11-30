@@ -3,6 +3,7 @@
 // (UASTC + Zstandard with mipmaps, capped at textureSize; see ktx2.mjs for the quality rule).
 // Also writes ../../models/models.json (read by the page) and CREDITS.md.
 //   Usage: cd tools/assets && npm install && npm run models
+//          npm run models -- <model id> ...   (re-encode only these models; the others are kept)
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -18,6 +19,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.resolve(HERE, "../../models");
 const UA = { "User-Agent": "walkthrough-asset-fetch/1.0" };
 const { models } = JSON.parse(fs.readFileSync(path.join(HERE, "models.json"), "utf8"));
+const only = process.argv.slice(2);
+for (const id of only) if (!models.some((m) => m.id === id)) throw new Error(`no model "${id}" in models.json`);
 const BASELINE = { format: "webp", quality: 85 }; // what the previous pipeline put in the GLBs
 
 async function get(url, as) {
@@ -38,10 +41,19 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 fs.mkdirSync(OUT, { recursive: true });
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "models-"));
 const manifest = { license: "CC0 1.0 (public domain)", units: "metres", textures: "KTX2 (UASTC, Zstandard, mipmaps)", models: {} };
+const names = {};
+if (only.length) {
+  // keep the other models as they are (their names come back from the existing credits)
+  Object.assign(manifest.models, JSON.parse(fs.readFileSync(path.join(OUT, "models.json"), "utf8")).models);
+  for (const line of fs.readFileSync(path.join(OUT, "CREDITS.md"), "utf8").split("\n")) {
+    const m = line.match(/^\| \[(.+?)\]\(https:\/\/polyhaven\.com\/a\/(.+?)\)/);
+    if (m) names[m[2]] = m[1];
+  }
+}
 const credits = ["# Model credits", "", "All models are CC0 (public domain) from Poly Haven: free for any use, no attribution required. Listed for reference.", "", "| Model | Used for |", "|---|---|"];
 const t0 = Date.now();
 await Promise.all(
-  models.map(async (m) => {
+  models.filter((m) => !only.length || only.includes(m.id)).map(async (m) => {
     const info = await get(`https://api.polyhaven.com/info/${m.id}`, "json");
     const files = (await get(`https://api.polyhaven.com/files/${m.id}`, "json")).gltf["1k"].gltf;
     const dir = path.join(tmp, m.id);
@@ -72,15 +84,15 @@ await Promise.all(
     const file = `${m.id}.glb`;
     await io.write(path.join(OUT, file), doc);
     const kb = fs.statSync(path.join(OUT, file)).size / 1024;
-    manifest.models[m.id] = { file, dimensionsMm: info.dimensions, page: `https://polyhaven.com/a/${m.id}`, name: info.name || m.id, quality };
+    manifest.models[m.id] = { file, dimensionsMm: info.dimensions, page: `https://polyhaven.com/a/${m.id}`, quality };
+    names[m.id] = info.name || m.id;
     console.log(`${m.id.padEnd(28)} ${kb.toFixed(0).padStart(5)} KB  ` + quality.map((q) => `${q.kind} ${q.psnr}/${q.webpPsnr}`).join(", "));
   }),
 );
 await closeKTX2();
 fs.rmSync(tmp, { recursive: true, force: true });
 manifest.models = Object.fromEntries(models.map((m) => [m.id, manifest.models[m.id]]));
-for (const m of models) credits.push(`| [${manifest.models[m.id].name}](https://polyhaven.com/a/${m.id}) | ${m.use} |`);
-for (const v of Object.values(manifest.models)) delete v.name;
+for (const m of models) credits.push(`| [${names[m.id] || m.id}](https://polyhaven.com/a/${m.id}) | ${m.use} |`);
 fs.writeFileSync(path.join(OUT, "models.json"), JSON.stringify(manifest, null, 2));
 fs.writeFileSync(path.join(OUT, "CREDITS.md"), credits.join("\n") + "\n");
 console.log(`wrote ${OUT} in ${((Date.now() - t0) / 60000).toFixed(1)} min`);

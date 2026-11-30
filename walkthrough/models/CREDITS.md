@@ -28,4 +28,5 @@ All models are CC0 (public domain) from Poly Haven: free for any use, no attribu
 | [Standing Picture Frame 01](https://polyhaven.com/a/standing_picture_frame_01) | nightstand |
 | [Wicker Basket 02](https://polyhaven.com/a/wicker_basket_02) | living room basket |
 | [Alarm Clock 01](https://polyhaven.com/a/alarm_clock_01) | nightstand |
+| [Marble Bust 01](https://polyhaven.com/a/marble_bust_01) | entry console sculpture |
 | [Carved Wooden Plate](https://polyhaven.com/a/carved_wooden_plate) | dining sideboard |

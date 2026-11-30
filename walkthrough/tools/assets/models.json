@@ -25,6 +25,7 @@
     { "id": "standing_picture_frame_01", "textureSize": 512, "use": "nightstand" },
     { "id": "wicker_basket_02", "textureSize": 512, "use": "living room basket" },
     { "id": "alarm_clock_01", "textureSize": 256, "use": "nightstand" },
+    { "id": "marble_bust_01", "textureSize": 1024, "use": "entry console sculpture" },
     { "id": "carved_wooden_plate", "textureSize": 512, "use": "dining sideboard" }
   ]
 }
