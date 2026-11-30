@@ -2558,6 +2558,25 @@
         scene.add(cap);
       }
 
+      // clear glass globe with a warm vintage bulb inside (the bulb glows with its fixture)
+      const GLOBE_GLASS = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide });
+      let BULB = null;
+      function globePendant(x, z, y, r) {
+        BULB ||= glowMat(0xffb870, 2.4);
+        boxMesh(x - 0.012, z - 0.012, x + 0.012, z + 0.012, y + r + 0.15, CEIL, L.blackMetal); // cord
+        const g = grp(x, z);
+        lcyl(g, 0.16, 0.16, 0.04, 0, CEIL - 0.02, 0, L.blackMetal, 20); // ceiling canopy
+        lcyl(g, 0.07, 0.09, 0.2, 0, y + r + 0.05, 0, L.blackMetal, 16); // neck
+        const globe = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), GLOBE_GLASS);
+        globe.position.set(0, y, 0);
+        g.add(globe);
+        lcyl(g, 0.045, 0.045, 0.16, 0, y + r * 0.55, 0, L.brass, 12); // lamp holder
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 14), BULB);
+        bulb.scale.set(1, 1.35, 1);
+        bulb.position.set(0, y + r * 0.2, 0);
+        g.add(bulb);
+      }
+
       /* ---------- art and rugs (canvas-painted) ---------- */
       const PAL = {
         warm: [
@@ -3877,7 +3896,7 @@
           g.add(o);
         }
       }
-      for (const z of [31.9, 33.3, 34.7]) pendant(23.65, z, 6.5, 0.34);
+      for (const z of [31.9, 33.3, 34.7]) globePendant(23.65, z, 6.3, 0.42);
       plant(24.6, 24.5, "small", 0.6, 2.9, L.potTerra, false);
       /* ---------- kitchen: wall units over the east run, and a lit shelf unit by the breakfast counter ----------
          After the reference: open LED-lit display shelves, glass-front cabinets lit inside, handleless
@@ -3967,7 +3986,7 @@
         // tall open shelf unit at the end of the breakfast counter (between the bar and the lounge)
         {
           const x1 = 20.95,
-            x2 = 22.6,
+            x2 = 22.15, // the arch's right pier stands at its east end
             zf = 35.02,
             zb = 35.6,
             H = 8.7;
@@ -3993,6 +4012,59 @@
         // the breakfast counter's seating side: fluted battens and a glowing toe-kick
         for (let z = 31.38; z < 35.3; z += 0.16) boxMesh(22.77, z - 0.045, 22.85, z + 0.045, 0.24, 2.82, L.walnut);
         boxMesh(22.86, 31.3, 22.9, 35.3, 0.02, 0.05, LED);
+        // arched kitchen entry with an LED channel around its opening (as in the reference): a plaster
+        // arch across the open side of the kitchen; the left pier stands by the fridge, the right one is
+        // the end of the breakfast shelf unit
+        {
+          const ARCH = std(0xf2ede4, 0.8),
+            xf = 22.6, // lobby face; the arch is 0.45 ft deep, towards the lobby
+            depth = 0.45,
+            zA = 26.0, // outer edge, by the fridge housing
+            zL = 26.5, // opening: left jamb
+            zR = 35.02, // opening: right jamb (the shelf unit)
+            zB = 35.62,
+            top = 9.0, // crown of the opening
+            R = 1.6; // corner radius
+          const s = new THREE.Shape();
+          s.moveTo(zA, 0);
+          s.lineTo(zL, 0);
+          s.lineTo(zL, top - R);
+          s.absarc(zL + R, top - R, R, Math.PI, Math.PI / 2, true);
+          s.lineTo(zR - R, top);
+          s.absarc(zR - R, top - R, R, Math.PI / 2, 0, true);
+          s.lineTo(zR, 0);
+          s.lineTo(zB, 0);
+          s.lineTo(zB, CEIL);
+          s.lineTo(zA, CEIL);
+          s.lineTo(zA, 0);
+          const geo = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 28 });
+          geo.rotateY(-Math.PI / 2); // shape x -> world z, extrusion -> world -x
+          const arch = new THREE.Mesh(geo, ARCH);
+          arch.position.x = xf;
+          arch.castShadow = arch.receiveShadow = true;
+          scene.add(arch);
+          colliders.push({ x1: xf - depth, z1: zA, x2: xf, z2: zL, y1: 0, y2: CEIL });
+          colliders.push({ x1: xf - depth, z1: zR, x2: xf, z2: zB, y1: 0, y2: CEIL });
+          // the LED channel: a warm line along the middle of the opening's edge
+          const pts = [],
+            xm = xf - depth / 2,
+            arc = (cz, cy, a0, a1) => {
+              for (let i = 0; i <= 16; i++) {
+                const a = a0 + ((a1 - a0) * i) / 16;
+                pts.push(new THREE.Vector3(xm, cy + R * Math.sin(a), cz + R * Math.cos(a)));
+              }
+            };
+          pts.push(new THREE.Vector3(xm, 0.2, zL), new THREE.Vector3(xm, (top - R) / 2, zL));
+          arc(zL + R, top - R, Math.PI, Math.PI / 2);
+          pts.push(new THREE.Vector3(xm, top, (zL + zR) / 2));
+          arc(zR - R, top - R, Math.PI / 2, 0);
+          pts.push(new THREE.Vector3(xm, (top - R) / 2, zR), new THREE.Vector3(xm, 0.2, zR));
+          const c = new THREE.Vector3(xm, 6.0, (zL + zR) / 2);
+          for (const p of pts) p.sub(c);
+          const led = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, "centripetal"), 260, 0.035, 8), glowMat(0xffd2a0, 1.6));
+          led.position.copy(c);
+          scene.add(led);
+        }
       }
 
       // ---- Utility ----
@@ -5656,6 +5728,7 @@
             [22.88, 0.04, 33.3, 2.4], // toe-kick under the counter's seating side
           ],
         },
+        { n: "Kitchen arch LED", room: "kitchen", w: 0.15, pick: [[22.375, 6.0, 30.76, 1.5]] },
         {
           n: "Living room chandelier",
           room: "living",
