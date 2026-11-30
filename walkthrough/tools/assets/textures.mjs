@@ -2,6 +2,7 @@
 // (1024 px, UASTC + Zstandard with mipmaps; see ktx2.mjs for the quality rule), plus
 // ../../textures/textures.json (read by the page) and ../../textures/CREDITS.md.
 //   Usage: cd tools/assets && npm install && npm run textures
+//          npm run textures -- <set id> ...   (re-encode only these sets; the others are kept)
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +13,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.resolve(HERE, "../../textures");
 const UA = { "User-Agent": "walkthrough-asset-fetch/1.0" };
 const { sets } = JSON.parse(fs.readFileSync(path.join(HERE, "sets.json"), "utf8"));
+const only = process.argv.slice(2);
+for (const id of only) if (!sets.some((s) => s.id === id)) throw new Error(`no set "${id}" in sets.json`);
 const MM_PER_FT = 304.8;
 const SIZE = 1024;
 
@@ -53,10 +56,11 @@ const KIND = { color: "color", rough: "linear", normal: "normal" };
 
 fs.mkdirSync(OUT, { recursive: true });
 const manifest = { license: "CC0 1.0 (public domain)", format: "KTX2 (UASTC, Zstandard, mipmaps, rows bottom-up)", sets: {} };
+if (only.length) Object.assign(manifest.sets, JSON.parse(fs.readFileSync(path.join(OUT, "textures.json"), "utf8")).sets); // keep the others
 const credits = ["# Texture credits", "", "All textures are CC0 (public domain): free for any use, no attribution required. Listed for reference.", "", "| Set | Source | Asset | Used for |", "|---|---|---|---|"];
 const t0 = Date.now();
 await Promise.all(
-  sets.map(async (s) => {
+  sets.filter((s) => !only.length || only.includes(s.id)).map(async (s) => {
     const { sizeFt, page, files } = await SOURCES[s.source](s);
     const dir = path.join(OUT, s.id);
     fs.rmSync(dir, { recursive: true, force: true });

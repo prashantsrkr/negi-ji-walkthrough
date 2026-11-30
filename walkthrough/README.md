@@ -95,7 +95,7 @@ change. Placement is the `REPLACE` calls and the `CLUTTER` list in `index.html` 
 | Window and door glass | Fresnel reflections: each side of a pane reflects what it faces, the room through a box-projected reflection probe or the sky from outside. Faint against a bright garden by day; the lit room shows in the dark glass at night. |
 | Kitchen | glass-ceramic hob with printed zones, a real undermount steel sink cut into the counter, a brass gooseneck tap, soap, a utensil crock, oil and mills, a walnut board and a tea towel on a drawer handle |
 | Bathrooms | vessel basins, wall-mounted spouts with levers, soap pumps, a tumbler with toothbrushes, folded towels, towels hanging on the ladders and robe hooks, a candle and a teak stool |
-| Walk-in showers | in place of the tubs: stone-lined wash areas behind frameless glass with thin black profiles, square black rain heads in a dropped ceiling whose LED cove washes light down the stone at night, black bar mixers with hand showers on looped hoses, a lit recessed niche with bottles and a linear drain. The master bathroom's is broad (two heads and mixers, a floating stone bench); Bedroom 1's is a compact version in its alcove. |
+| Walk-in showers | in place of the tubs: wash areas lined in brown veined marble (CC0 scan, ambientCG Marble 020, toned to a grey-brown with bolder veins; lit by the cove at night) behind frameless glass with thin black profiles, square black rain heads in a dropped ceiling whose LED cove washes light down the stone at night, black bar mixers with hand showers on looped hoses, a lit recessed niche with bottles and a linear drain. The master bathroom's is broad (two heads and mixers, a floating stone bench); Bedroom 1's is a compact version in its alcove. |
 
 Everything in this table is generated, so it shows on phones too (with lighter meshes). The hob, the
 sink and the glass reflect their room through probes that refresh a few at a time as the light
@@ -188,7 +188,7 @@ URLs above, later visits load everything from the browser cache.
 ```bash
 cd walkthrough/tools/assets
 npm install
-npm run textures   # about 10 minutes on 4 cores
+npm run textures   # about 15 minutes on 4 cores; npm run textures -- <set id> re-encodes one set
 npm run models     # about 10 minutes on 4 cores
 ```
 

@@ -4819,8 +4819,34 @@
          linear drain, square black rain heads in a dropped ceiling whose LED cove washes light down
          the stone, black bar mixers with hand showers on looped hoses, a lit recessed niche, and in
          the master bathroom a floating stone bench. Sides: w/e/n/s = walls at x1/x2/z1/z2. */
-      const SHOWER_BLACK = FIT.matteBlack,
-        WASH_MATS = []; // light wash on the stone, switched with the cove lights (see FIX)
+      // brown veined marble for the shower stone (as in the reference): generated until the CC0 scan
+      // (textures/marble_brown, ambientCG Marble 020, tinted warmer) arrives; the same in every theme
+      const SHOWER_STONE = new THREE.MeshStandardMaterial({ map: stoneTex("#8a7d70", "#4a3d32", 26), roughness: 0.28 }),
+        SHOWER_STONE_TINT = 0xa39684, // grey-brown taupe: the warm cove light adds the rest at night
+        SHOWER_STONE_FT = 2.67; // UV feet per unit for a 9 ft slab pattern (the scan tiles every 6 ft)
+      // Bolder veining, as in the reference: deepen the darker parts of the stone by brightness only
+      // (keeps the hue; a plain power curve would also push the colour towards orange). And the cove
+      // light: the stone is lit by the LED slot above it, strongest under the dropped ceiling and
+      // fading down the walls, switched with the cove fixtures (COVE_STATE, set with the FIX list).
+      const COVE_STATE = { mat: null };
+      SHOWER_STONE.defines = { SHOWER_STONE: "" };
+      SHOWER_STONE.onBeforeCompile = (sh) => {
+        sh.uniforms.uCoveOn = { get value() { return COVE_STATE.mat ? COVE_STATE.mat.emissiveIntensity / 1.6 : 0; } };
+        sh.vertexShader = sh.vertexShader
+          .replace("#include <common>", "#include <common>\nvarying float vStoneY;")
+          .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvStoneY = (modelMatrix * vec4(transformed, 1.0)).y;");
+        sh.fragmentShader = sh.fragmentShader
+          .replace("#include <common>", "#include <common>\nvarying float vStoneY;\nuniform float uCoveOn;")
+          .replace(
+            "#include <map_fragment>",
+            "#include <map_fragment>\n{ float l = max(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-3); diffuseColor.rgb = mix(vec3(l), diffuseColor.rgb, 0.6) * pow(l, 0.55) * 1.9; }",
+          )
+          .replace(
+            "#include <emissivemap_fragment>",
+            "#include <emissivemap_fragment>\n{ float w = pow(smoothstep(1.2, 8.8, vStoneY), 1.6); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.82, 0.62) * (0.06 + 0.5 * w) * uCoveOn; }",
+          );
+      };
+      const SHOWER_BLACK = FIT.matteBlack;
       const SIDE = {
         w: (r) => ({ fixed: r[0], a0: r[1], a1: r[3], axis: "z", n: 1, face: "E" }),
         e: (r) => ({ fixed: r[2], a0: r[1], a1: r[3], axis: "z", n: -1, face: "W" }),
@@ -4869,7 +4895,7 @@
       }
       function showerArea(o) {
         const [x1, z1, x2, z2] = o.r,
-          STONE = L.travert,
+          STONE = SHOWER_STONE,
           top = o.soffit ?? 8.8,
           T = 0.06; // cladding
         // stone floor, a step down from the room, with a black linear drain along the first stone wall
@@ -4906,30 +4932,6 @@
             else bottle(g, bx, ny1, bz, hgt, 0.085, cols[i % cols.length], SHOWER_BLACK);
           }
         }
-        // the light wash: a warm glow fading down each stone wall from the cove (lit at night)
-        for (const s of o.stone) {
-          const sd = SIDE[s](o.r),
-            len = sd.a1 - sd.a0,
-            h = top - 2.5,
-            geo = new THREE.PlaneGeometry(len, h),
-            wash = new THREE.MeshStandardMaterial({
-              color: 0x000000,
-              emissive: 0xffc98f,
-              emissiveIntensity: 0.55,
-              emissiveMap: WASH_TEX(),
-              transparent: true,
-              depthWrite: false,
-              blending: THREE.AdditiveBlending,
-            });
-          wash.userData.fixture = "cove";
-          WASH_MATS.push(wash);
-          const m = new THREE.Mesh(geo, wash),
-            d = (o.niche && o.niche.side === s ? 0.32 : T) + 0.01;
-          m.rotation.y = FACE[sd.face];
-          if (sd.axis === "z") m.position.set(sd.fixed + sd.n * d, top - h / 2, (sd.a0 + sd.a1) / 2);
-          else m.position.set((sd.a0 + sd.a1) / 2, top - h / 2, sd.fixed + sd.n * d);
-          scene.add(m);
-        }
         // dropped ceiling, stopped short of the stone to leave a lit cove slot along it
         const slot = 0.28,
           c = [x1, z1, x2, z2];
@@ -4962,25 +4964,6 @@
           sideBox(sd, sd.a0 + 0.06, sd.a1 - 0.06, T, T + 1.25, 1.42, 1.68, STONE);
           colliders.push(sd.axis === "z" ? { x1: Math.min(sd.fixed, sd.fixed + sd.n * 1.3), z1: sd.a0, x2: Math.max(sd.fixed, sd.fixed + sd.n * 1.3), z2: sd.a1, y1: 0, y2: 1.68 } : { x1: sd.a0, z1: Math.min(sd.fixed, sd.fixed + sd.n * 1.3), x2: sd.a1, z2: Math.max(sd.fixed, sd.fixed + sd.n * 1.3), y1: 0, y2: 1.68 });
         }
-      }
-      let WASH_T = null;
-      function WASH_TEX() {
-        if (!WASH_T) {
-          const c = document.createElement("canvas");
-          c.width = 4;
-          c.height = 256;
-          const g = c.getContext("2d"),
-            gr = g.createLinearGradient(0, 0, 0, 256);
-          gr.addColorStop(0, "rgba(255,255,255,1)");
-          gr.addColorStop(0.12, "rgba(200,200,200,1)");
-          gr.addColorStop(0.45, "rgba(70,70,70,1)");
-          gr.addColorStop(1, "rgba(0,0,0,1)");
-          g.fillStyle = gr;
-          g.fillRect(0, 0, 4, 256);
-          WASH_T = new THREE.CanvasTexture(c);
-          WASH_T.colorSpace = THREE.SRGBColorSpace;
-        }
-        return WASH_T;
       }
       // Master bathroom: the broad wash area along the west wall
       showerArea({
@@ -5704,7 +5687,6 @@
           !m.emissive ||
           m === M.ceil ||
           m.userData.alwaysOn || // appliance displays stay lit, whatever the room's lights do
-          m.userData.fixture || // switched with a fixture explicitly (shower light wash)
           m.emissive.getHex() === 0
         )
           return;
@@ -5737,9 +5719,9 @@
         COVE_MAT.emissiveIntensity = 1.6;
         const coveFix = FIX.find((f) => f.cove),
           coveLit = fixMat(coveFix, COVE_MAT);
+        COVE_STATE.mat = coveLit; // the shower stone follows the cove lights
         scene.traverse((o) => {
           if (o.material === COVE_MAT) o.material = coveLit;
-          else if (o.isMesh && WASH_MATS.includes(o.material)) o.material = fixMat(coveFix, o.material); // shower light wash
         });
         // ground-floor rooms read as lived-in after dark
         X.gfGlass.emissive.setHex(0xffc27a);
@@ -6504,7 +6486,7 @@
           PHOTO.count = ids.length;
           loadDone(manItem);
           // what is on screen first: the active theme's sets, then the relief and terrace sets, then the rest
-          const RELIEF = ["plaster", "linen", "leather", "terracotta"];
+          const RELIEF = ["plaster", "linen", "leather", "terracotta", "marble_brown"];
           const score = (id) => (Object.values(PHOTO.slots[styleKey || "original"]).includes(id) ? 0 : RELIEF.includes(id) ? 1 : 2);
           await priorityQueue(ids, 4, score, async (id) => {
             const s = man.sets[id],
@@ -6543,6 +6525,7 @@
         }
         if (id === "linen") for (const m of SOFT_MATS) if (m !== L.leather) relief(m, "linen", 6, 0.45);
         if (id === "leather") relief(L.leather, "leather", 3, 0.7, true);
+        if (id === "marble_brown") photoApply(SHOWER_STONE, "marble_brown", SHOWER_STONE_FT, SHOWER_STONE_TINT);
         const pk = styleKey || "original";
         for (const [slot, sid] of Object.entries(PHOTO.slots[pk])) if (sid === id) photoApply(STYLE_MATS[slot], id, PHOTO.ft[slot], PHOTO.tint[pk][slot]);
         mirrorsDirty = true;

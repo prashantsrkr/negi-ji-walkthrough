@@ -13,6 +13,7 @@
     { "id": "terracotta", "source": "polyhaven", "asset": "terracotta_floor_tiles", "maps": ["color", "normal", "rough"], "use": "outside sitting area and rear balcony floor" },
     { "id": "plaster", "source": "polyhaven", "asset": "plaster_grey_04", "maps": ["normal", "rough"], "use": "surface relief: walls, ceilings, exterior render" },
     { "id": "linen", "source": "polyhaven", "asset": "rough_linen", "maps": ["normal"], "use": "surface relief: upholstery and bedding weave" },
+    { "id": "marble_brown", "source": "ambientcg", "asset": "Marble020", "sizeFt": 6, "maps": ["color", "normal", "rough"], "use": "walk-in shower stone, both bathrooms (tinted a warmer brown)" },
     { "id": "leather", "source": "polyhaven", "asset": "brown_leather", "maps": ["normal", "rough"], "use": "surface relief: leather grain" }
   ]
 }

@@ -16,4 +16,5 @@ All textures are CC0 (public domain): free for any use, no attribution required.
 | terracotta | Poly Haven | [terracotta_floor_tiles](https://polyhaven.com/a/terracotta_floor_tiles) | outside sitting area and rear balcony floor |
 | plaster | Poly Haven | [plaster_grey_04](https://polyhaven.com/a/plaster_grey_04) | surface relief: walls, ceilings, exterior render |
 | linen | Poly Haven | [rough_linen](https://polyhaven.com/a/rough_linen) | surface relief: upholstery and bedding weave |
+| marble_brown | ambientCG | [Marble020](https://ambientcg.com/view?id=Marble020) | walk-in shower stone, both bathrooms (tinted a warmer brown) |
 | leather | Poly Haven | [brown_leather](https://polyhaven.com/a/brown_leather) | surface relief: leather grain |

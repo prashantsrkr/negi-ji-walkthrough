@@ -353,6 +353,37 @@
         }
       }
     },
+    "marble_brown": {
+      "sizeFt": 6,
+      "maps": {
+        "rough": "marble_brown/rough.ktx2",
+        "color": "marble_brown/color.ktx2",
+        "normal": "marble_brown/normal.ktx2"
+      },
+      "source": "ambientcg",
+      "asset": "Marble020",
+      "page": "https://ambientcg.com/view?id=Marble020",
+      "quality": {
+        "rough": {
+          "psnr": 53.85,
+          "jpegPsnr": 49.47,
+          "rdo": 3,
+          "kb": 588
+        },
+        "color": {
+          "psnr": 40.14,
+          "jpegPsnr": 37.21,
+          "rdo": 2,
+          "kb": 854
+        },
+        "normal": {
+          "psnr": 53.23,
+          "jpegPsnr": 52.02,
+          "rdo": 0.4,
+          "kb": 373
+        }
+      }
+    },
     "leather": {
       "sizeFt": 1.312,
       "maps": {
