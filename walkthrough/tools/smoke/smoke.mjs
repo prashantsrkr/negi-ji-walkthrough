@@ -55,7 +55,9 @@ async function visit(name, ctxOpts, expect) {
     if (u.origin === origin && /^\/(lightmaps|textures|models)\//.test(u.pathname)) assets.push(u.pathname + u.search);
   });
   const t0 = Date.now();
-  await page.goto(origin + "/index.html");
+  // the scene is built synchronously while the page loads, which is slow under software rendering, so
+  // only wait for the navigation here; walkthroughStatus below has the real (longer) timeout
+  await page.goto(origin + "/index.html", { waitUntil: "commit", timeout: 120000 });
   await page.waitForFunction(() => typeof window.walkthroughStatus === "function", null, { timeout: 120000 });
   let st;
   for (;;) {

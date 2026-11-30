@@ -767,6 +767,18 @@
         t.userData.ft = ft;
         return t;
       }
+      // paint onto a canvas 1/k the size and scale it up: a soft blur of about k px, far cheaper than
+      // the canvas blur filter (which cost seconds at load in software rendering)
+      function blurred(c, n, k, draw) {
+        const s = document.createElement("canvas");
+        s.width = s.height = Math.ceil(n / k);
+        const sc = s.getContext("2d");
+        sc.scale(1 / k, 1 / k);
+        draw(sc);
+        c.imageSmoothingEnabled = true;
+        c.imageSmoothingQuality = "high";
+        c.drawImage(s, 0, 0, n, n);
+      }
       const texWood = makeTex(
         512,
         6,
@@ -3677,25 +3689,26 @@
             // vein-cut travertine: soft warm clouds, faint horizontal bands and elongated pores
             c.fillStyle = "#d8c7aa";
             c.fillRect(0, 0, n, n);
-            c.filter = "blur(30px)";
-            for (let i = 0; i < 50; i++) {
-              const v = r();
-              c.fillStyle = v < 0.5 ? `rgba(236,222,198,${0.25 + r() * 0.25})` : `rgba(190,166,130,${0.15 + r() * 0.2})`;
-              c.beginPath();
-              c.ellipse(r() * n, r() * n, 120 + r() * 260, 20 + r() * 60, 0, 0, Math.PI * 2);
-              c.fill();
-            }
-            c.filter = "blur(2px)";
-            for (let i = 0; i < 70; i++) {
-              const y = r() * n;
-              c.strokeStyle = r() < 0.5 ? `rgba(245,234,212,${0.1 + r() * 0.15})` : `rgba(170,145,108,${0.08 + r() * 0.12})`;
-              c.lineWidth = 1 + r() * 6;
-              c.beginPath();
-              c.moveTo(0, y);
-              for (let x = 0; x <= n; x += 128) c.lineTo(x, y + Math.sin(x * 0.006 + i) * 6);
-              c.stroke();
-            }
-            c.filter = "none";
+            blurred(c, n, 16, (b) => {
+              for (let i = 0; i < 50; i++) {
+                const v = r();
+                b.fillStyle = v < 0.5 ? `rgba(236,222,198,${0.25 + r() * 0.25})` : `rgba(190,166,130,${0.15 + r() * 0.2})`;
+                b.beginPath();
+                b.ellipse(r() * n, r() * n, 120 + r() * 260, 20 + r() * 60, 0, 0, Math.PI * 2);
+                b.fill();
+              }
+            });
+            blurred(c, n, 2, (b) => {
+              for (let i = 0; i < 70; i++) {
+                const y = r() * n;
+                b.strokeStyle = r() < 0.5 ? `rgba(245,234,212,${0.1 + r() * 0.15})` : `rgba(170,145,108,${0.08 + r() * 0.12})`;
+                b.lineWidth = 1 + r() * 6;
+                b.beginPath();
+                b.moveTo(0, y);
+                for (let x = 0; x <= n; x += 128) b.lineTo(x, y + Math.sin(x * 0.006 + i) * 6);
+                b.stroke();
+              }
+            });
             for (let i = 0; i < 1400; i++) {
               c.fillStyle = `rgba(150,124,90,${0.2 + r() * 0.3})`;
               c.beginPath();
@@ -4874,18 +4887,18 @@
             c.fillStyle = "#cfc3b2";
             c.fillRect(0, 0, n, n);
             // broad clouds of lighter and darker stone
-            c.filter = "blur(40px)";
-            for (let i = 0; i < 40; i++) {
-              const v = 190 + Math.floor(r() * 45);
-              c.fillStyle = `rgba(${v},${v - 9},${v - 20},0.35)`;
-              c.beginPath();
-              c.ellipse(r() * n, r() * n, 60 + r() * 160, 40 + r() * 90, r() * 3, 0, Math.PI * 2);
-              c.fill();
-            }
+            blurred(c, n, 20, (b) => {
+              for (let i = 0; i < 40; i++) {
+                const v = 190 + Math.floor(r() * 45);
+                b.fillStyle = `rgba(${v},${v - 9},${v - 20},0.35)`;
+                b.beginPath();
+                b.ellipse(r() * n, r() * n, 60 + r() * 160, 40 + r() * 90, r() * 3, 0, Math.PI * 2);
+                b.fill();
+              }
+            });
             // long diagonal veins: a soft halo, then a fine line over it
-            const vein = (blur, width, alpha, seed) => {
+            const vein = (blur, width, alpha, seed) => blurred(c, n, blur, (c) => {
               const rr = rng(seed);
-              c.filter = `blur(${blur}px)`;
               for (let i = 0; i < 7; i++) {
                 c.strokeStyle = `rgba(118,108,98,${alpha * (0.5 + rr() * 0.5)})`;
                 c.lineWidth = width * (0.5 + rr());
@@ -4902,11 +4915,10 @@
                 }
                 c.stroke();
               }
-            };
+            });
             vein(6, 6, 0.25, 91);
             vein(1, 1.4, 0.5, 91);
             vein(3, 2, 0.15, 92);
-            c.filter = "none";
           }, 86);
           tex.repeat.set(1 / MW, 1 / MW);
           const MARBLE = new THREE.MeshStandardMaterial({ map: tex, color: 0xdcd3c6, roughness: 0.3 }); // lit live, so toned down
