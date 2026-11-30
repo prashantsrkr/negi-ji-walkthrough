@@ -3961,50 +3961,334 @@
       plant(16.9, -0.1, "olive", 0.8, 0, L.potTerra);
       plant(30.5, 0, "palm", 0.9, 0, L.potTerra);
 
-      // ---- Pooja ----
-      uvBox(15.0, 3.5, 17.75, 5.0, 0.3, 2.5, L.walnut);
-      boxMesh(15.1, 3.6, 17.65, 4.9, 0, 0.3, L.blackMetal);
-      uvBox(14.95, 3.5, 17.8, 5.05, 2.5, 2.62, L.marble);
-      colliders.push({
-        x1: 14.95,
-        z1: 3.5,
-        x2: 17.8,
-        z2: 5.05,
-        y1: 0,
-        y2: 2.7,
-      });
-      uvBox(14.7, 3.5, 18.05, 3.62, 2.62, 8.2, L.teak);
-      boxMesh(15.25, 3.62, 17.5, 3.66, 3.0, 7.4, glowMat(0xffc070, 1.2));
-      for (let x = 15.5; x < 17.5; x += 0.25)
-        boxMesh(x - 0.02, 3.66, x + 0.02, 3.7, 3.0, 7.4, L.teak);
-      for (let y = 3.25; y < 7.4; y += 0.25)
-        boxMesh(15.25, 3.66, 17.5, 3.7, y - 0.02, y + 0.02, L.teak);
-      for (const x of [15.4, 16.375, 17.35]) {
-        const g = grp(x, 4.4);
-        lcyl(g, 0.16, 0.1, 0.12, 0, 2.68, 0, L.brass, 16);
-        const f = new THREE.Mesh(
-          new THREE.ConeGeometry(0.04, 0.16, 8),
-          glowMat(0xffa030, 2.5),
-        );
-        f.position.y = 2.84;
-        g.add(f);
+      // a seated Ganesha: lotus base, body, folded legs, head, ears, trunk, crown. Built facing -X
+      // (yaw turns it), base at (x, y, z), s scales it.
+      function ganeshaIdol(parent, x, y, z, yaw, s, mat, crownMat) {
+        const g = new THREE.Group();
+        g.position.set(x, y, z);
+        g.rotation.y = yaw;
+        g.scale.setScalar(s);
+        parent.add(g);
+        lathe(g, [[0, 0], [0.3, 0], [0.33, 0.05], [0.26, 0.1], [0.3, 0.13], [0, 0.13]], 0, 0, 0, mat, 28);
+        const S = new THREE.SphereGeometry(1, 20, 14),
+          part = (px, py, pz, sx, sy, sz) => {
+            const m = new THREE.Mesh(S, mat);
+            m.position.set(px, py, pz);
+            m.scale.set(sx, sy, sz);
+            g.add(m);
+          };
+        part(-0.02, 0.2, 0, 0.17, 0.08, 0.3); // folded legs
+        part(0, 0.36, 0, 0.15, 0.2, 0.17); // body
+        part(-0.06, 0.32, 0, 0.11, 0.12, 0.13); // belly
+        part(0, 0.62, 0, 0.12, 0.12, 0.11); // head
+        for (const k of [-1, 1]) {
+          part(0.02, 0.62, k * 0.14, 0.03, 0.12, 0.09); // ears
+          part(-0.03, 0.42, k * 0.18, 0.05, 0.05, 0.06); // hands
+          part(0.0, 0.52, k * 0.15, 0.04, 0.04, 0.05); // upper hands
+        }
+        tube(g, [[-0.1, 0.6, 0], [-0.14, 0.48, 0.01], [-0.13, 0.38, 0.05], [-0.1, 0.33, 0.1]], 0.03, mat, 16); // trunk
+        lathe(g, [[0, 0], [0.07, 0], [0.04, 0.14], [0.015, 0.2], [0, 0.21]], 0, 0.71, 0, crownMat, 16); // crown
+        return g;
       }
-      for (const x of [15.2, 17.55]) {
-        boxMesh(x - 0.01, 4.29, x + 0.01, 4.31, 6.4, CEIL, L.brass);
-        const b = new THREE.Mesh(
-          new THREE.ConeGeometry(0.25, 0.45, 16),
-          L.brass,
-        );
-        b.position.set(x, 6.2, 4.3);
-        scene.add(b);
-      }
+
+      // ---- Pooja, after the reference ----
+      // Walnut slats across the back wall, backlit carved jaali panels at each side, a cusped arch in
+      // cream stone with a glowing outline and a backlit brass OM; a floating greige cabinet with
+      // brass knobs and a marble top lit from beneath, a walnut step holding a brass Ganesha with a
+      // marigold garland, samai lamps, small idols, diyas and flowers; brass bells on chains, a bell
+      // lantern from the ceiling, a jute rug with a brass urli of floating flowers, a plant in brass.
       {
-        const g = grp(16.4, 7.5);
-        lcyl(g, 0.9, 0.9, 0.25, 0, 0.125, 0, L.velvetRust, 32);
+        const BZ = 3.5, // the back wall; everything faces +Z
+          X1 = 13.625,
+          X2 = 19.125,
+          CX = (X1 + X2) / 2,
+          TOPY = 9.3, // under the ceiling bulkhead
+          BRASS = std(0xd2a24c, 0.32, 0.75), // polished brass; less metallic so it stays bright in a dim room
+          WAL = new THREE.MeshStandardMaterial({ map: grainTex(26, 38, 34, 94), roughness: 0.55 }),
+          LED = glowMat(0xffcf8a, 1.6),
+          FLAME = glowMat(0xffa030, 2.5),
+          g = grp(0, 0);
+        // walnut slats over the whole back wall
+        boxMesh(X1, BZ, X2, BZ + 0.03, 0, TOPY, std(0x24180f, 0.8));
+        for (let x = X1 + 0.03; x < X2 - 0.08; x += 0.13) uvBox(x, BZ + 0.03, x + 0.085, BZ + 0.12, 0, TOPY, WAL);
+        // carved jaali panels (floral medallions cut through walnut), lit from behind
+        const jaali = makeTex(128, 1, (c, n) => {
+          const H = 1024;
+          c.canvas.height = H;
+          c.fillStyle = "#fff";
+          c.fillRect(0, 0, n, H);
+          c.fillStyle = "#000";
+          const m = 13; // medallions down the panel
+          for (let i = 0; i < m; i++) {
+            const cy = (H / m) * (i + 0.5),
+              cx = n / 2;
+            for (let p = 0; p < 8; p++) {
+              c.save();
+              c.translate(cx, cy);
+              c.rotate((p * Math.PI) / 4);
+              c.beginPath();
+              c.ellipse(0, -21, 5.5, 15, 0, 0, Math.PI * 2);
+              c.fill();
+              c.restore();
+            }
+            c.beginPath();
+            c.arc(cx, cy, 6, 0, Math.PI * 2);
+            c.fill();
+            // small diamonds between the medallions, and teardrops at the sides
+            const dy = cy + H / m / 2;
+            if (i < m - 1) {
+              c.beginPath();
+              c.moveTo(cx, dy - 12);
+              c.lineTo(cx + 8, dy);
+              c.lineTo(cx, dy + 12);
+              c.lineTo(cx - 8, dy);
+              c.fill();
+            }
+            for (const sx of [14, n - 14]) {
+              c.beginPath();
+              c.ellipse(sx, dy, 4, 10, 0, 0, Math.PI * 2);
+              c.fill();
+            }
+          }
+          c.fillStyle = "#fff"; // a solid frame
+          c.fillRect(0, 0, n, 8);
+          c.fillRect(0, H - 8, n, 8);
+          c.fillRect(0, 0, 6, H);
+          c.fillRect(n - 6, 0, 6, H);
+        }, 95);
+        jaali.colorSpace = THREE.NoColorSpace;
+        const JAALI = new THREE.MeshStandardMaterial({ color: 0x6b4428, roughness: 0.55, alphaMap: jaali, alphaTest: 0.5, side: THREE.DoubleSide });
+        for (const [a, b] of [[X1 + 0.15, X1 + 1.25], [X2 - 1.25, X2 - 0.15]]) {
+          const w = b - a,
+            h = TOPY - 0.3;
+          const glow = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.1, h - 0.1), glowMat(0xffb85e, 0.85));
+          glow.position.set((a + b) / 2, 0.15 + h / 2, BZ + 0.13);
+          scene.add(glow);
+          const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), JAALI);
+          p.position.set((a + b) / 2, 0.15 + h / 2, BZ + 0.2);
+          scene.add(p);
+          for (const x of [a, b - 0.06]) boxMesh(x, BZ + 0.12, x + 0.06, BZ + 0.24, 0.15, 0.15 + h, WAL); // side frames
+          boxMesh(a, BZ + 0.12, b, BZ + 0.24, 0.15 + h - 0.06, 0.15 + h, WAL);
+        }
+        // the cusped arch in cream stone, standing off the slats, with an LED outline behind its edge
+        const AW = 2.7,
+          AX = CX - AW / 2,
+          SPRING = 6.6,
+          outline = [];
+        {
+          const R = AW / 2,
+            n = 120;
+          for (let i = 0; i <= n; i++) {
+            const a = (i / n) * Math.PI,
+              r = R - 0.13 + 0.13 * Math.pow(Math.abs(Math.sin(7 * a)), 0.55);
+            outline.push([R + r * Math.cos(a), SPRING + r * Math.sin(a) * 1.25]);
+          }
+          const sh = new THREE.Shape(),
+            foot = 2.9; // the stone starts behind the counter, not down to the floor
+          sh.moveTo(AW, foot);
+          for (const [x, y] of outline) sh.lineTo(x, y);
+          sh.lineTo(0, foot);
+          sh.lineTo(AW, foot);
+          const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: false });
+          const STONE = new THREE.MeshStandardMaterial({
+            map: makeTex(512, 1, (c, s, r) => {
+              c.fillStyle = "#efe3cf";
+              c.fillRect(0, 0, s, s);
+              blurred(c, s, 16, (b) => {
+                for (let i = 0; i < 40; i++) {
+                  b.fillStyle = r() < 0.5 ? `rgba(255,246,228,${0.3 + r() * 0.3})` : `rgba(214,192,160,${0.15 + r() * 0.2})`;
+                  b.beginPath();
+                  b.ellipse(r() * s, r() * s, 30 + r() * 90, 20 + r() * 60, r() * 3, 0, Math.PI * 2);
+                  b.fill();
+                }
+              });
+            }, 96),
+            roughness: 0.6,
+          });
+          STONE.map.repeat.set(1 / AW, 1 / AW);
+          STONE.userData.noBake = true; // (not noAO: the AO pass would then see through it to the slats)
+          const m = new THREE.Mesh(geo, STONE);
+          m.position.set(AX, 0, BZ + 0.12);
+          scene.add(m);
+          const led = grp(AX, BZ + 0.16),
+            pts = [[AW + 0.05, 2.9], ...outline.map(([x, y]) => [x + (x - AW / 2) * 0.03, y + 0.05]), [-0.05, 2.9]];
+          led.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(x, y, 0))), 260, 0.03, 6), LED));
+        }
+        // the brass OM, backlit: a soft halo of the same shape behind it
+        {
+          const om = (c, n, w) => {
+            c.lineCap = c.lineJoin = "round";
+            c.lineWidth = w;
+            c.beginPath();
+            c.arc(n * 0.36, n * 0.4, n * 0.12, -Math.PI * 0.95, Math.PI * 0.45); // upper bowl of the "3"
+            c.stroke();
+            c.beginPath();
+            c.arc(n * 0.36, n * 0.66, n * 0.14, -Math.PI * 0.45, Math.PI * 0.9); // lower bowl
+            c.stroke();
+            c.beginPath();
+            c.moveTo(n * 0.47, n * 0.54);
+            c.bezierCurveTo(n * 0.62, n * 0.42, n * 0.86, n * 0.5, n * 0.82, n * 0.68); // the right-hand curl
+            c.bezierCurveTo(n * 0.78, n * 0.86, n * 0.62, n * 0.84, n * 0.6, n * 0.74);
+            c.stroke();
+            c.beginPath();
+            c.arc(n * 0.64, n * 0.16, n * 0.12, Math.PI * 0.15, Math.PI * 0.85); // crescent
+            c.stroke();
+            c.beginPath();
+            c.arc(n * 0.64, n * 0.12, n * 0.04, 0, Math.PI * 2); // dot
+            c.fill();
+          };
+          const tex = makeTex(512, 1, (c, n) => {
+            c.fillStyle = "#000";
+            c.fillRect(0, 0, n, n);
+            c.strokeStyle = c.fillStyle = "#fff";
+            om(c, n, n * 0.055);
+          }, 97);
+          const halo = makeTex(512, 1, (c, n) => {
+            c.fillStyle = "#000";
+            c.fillRect(0, 0, n, n);
+            blurred(c, n, 10, (b) => {
+              b.strokeStyle = b.fillStyle = "#fff";
+              om(b, n, n * 0.1);
+            });
+          }, 98);
+          for (const t of [tex, halo]) t.colorSpace = THREE.NoColorSpace;
+          const size = 1.5,
+            oy = SPRING - 0.1;
+          const HALO = glowMat(0xffc070, 1.2);
+          Object.assign(HALO, { transparent: true, alphaMap: halo, depthWrite: false });
+          const h = new THREE.Mesh(new THREE.PlaneGeometry(size * 1.15, size * 1.15), HALO);
+          h.position.set(CX, oy, BZ + 0.225);
+          scene.add(h);
+          const o = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshStandardMaterial({ color: 0xc8963f, metalness: 1, roughness: 0.3, alphaMap: tex, alphaTest: 0.5 }));
+          o.position.set(CX, oy, BZ + 0.24);
+          scene.add(o);
+        }
+        // floating greige cabinet: four doors with brass knobs, a marble top, light beneath
+        const CZ2 = BZ + 1.65,
+          T = 3.02;
+        boxMesh(X1 + 0.25, BZ + 0.12, X2 - 0.25, CZ2, 1.15, T - 0.1, std(0x2a2019, 0.7));
+        const DW = (X2 - X1 - 0.5) / 4;
+        for (let i = 0; i < 4; i++) {
+          const a = X1 + 0.25 + DW * i;
+          boxMesh(a + 0.008, CZ2, a + DW - 0.008, CZ2 + 0.05, 1.17, T - 0.12, std(0xcfc5b7, 0.5));
+          const k = lcyl(g, 0.045, 0.045, 0.08, a + (i % 2 ? 0.18 : DW - 0.18), T - 0.42, CZ2 + 0.09, BRASS, 14);
+          k.rotation.x = Math.PI / 2;
+        }
+        uvBox(X1 + 0.15, BZ + 0.12, X2 - 0.15, CZ2 + 0.1, T - 0.1, T, L.marble);
+        boxMesh(X1 + 0.3, BZ + 0.12, X2 - 0.3, BZ + 0.16, 1.08, 1.12, glowMat(0xffcf8a, 1.6)); // LED strip under the cabinet, washing the wall
+        colliders.push({ x1: X1, z1: BZ, x2: X2, z2: CZ2 + 0.1, y1: 0, y2: T });
+        // a walnut step on the counter for the idols
+        const P = T + 0.28;
+        uvBox(14.95, BZ + 0.24, 17.8, BZ + 1.45, T, P, WAL);
+        ganeshaIdol(g, CX, P, BZ + 0.85, Math.PI / 2, 1.8, BRASS, BRASS);
+        {
+          // marigold and jasmine garland around the idol's shoulders
+          const ring = new THREE.Group();
+          ring.position.set(CX, P + 0.82, BZ + 0.95);
+          ring.rotation.x = 1.25;
+          scene.add(ring);
+          for (let i = 0; i < 26; i++) {
+            const a = (i / 26) * Math.PI * 2,
+              f = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), i % 3 ? std(0xe8891c, 0.8) : std(0xf4efe2, 0.8));
+            f.position.set(Math.cos(a) * 0.34, Math.sin(a) * 0.3 - (Math.sin(a) < 0 ? 0.18 * -Math.sin(a) : 0), 0);
+            ring.add(f);
+          }
+        }
+        // small brass idols and tall samai lamps either side
+        const smallIdol = (x) => {
+          lathe(g, [[0, 0], [0.13, 0], [0.13, 0.06], [0.08, 0.1], [0, 0.1]], x, P, BZ + 1.0, BRASS, 18);
+          lathe(g, [[0, 0], [0.07, 0], [0.09, 0.15], [0.07, 0.38], [0.05, 0.42], [0, 0.42]], x, P + 0.1, BZ + 1.0, BRASS, 16);
+          const h = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), BRASS);
+          h.position.set(x, P + 0.58, BZ + 1.0);
+          g.add(h);
+          lathe(g, [[0, 0], [0.05, 0], [0.02, 0.12], [0, 0.13]], x, P + 0.62, BZ + 1.0, BRASS, 12);
+        };
+        smallIdol(15.45);
+        smallIdol(17.3);
+        for (const x of [15.08, 17.67]) {
+          lathe(g, [[0, 0], [0.16, 0], [0.16, 0.04], [0.06, 0.1], [0.04, 0.4], [0.07, 0.45], [0.03, 0.5], [0.03, 1.05], [0.16, 1.1], [0.17, 1.15], [0, 1.13]], x, P, BZ + 0.75, BRASS, 20);
+          for (let k = 0; k < 5; k++) {
+            const f = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.09, 6), FLAME);
+            const a = (k / 5) * Math.PI * 2;
+            f.position.set(x + Math.cos(a) * 0.12, P + 1.2, BZ + 0.75 + Math.sin(a) * 0.12);
+            scene.add(f);
+          }
+        }
+        // diyas along the counter front, flowers and plants in brass at its ends
+        for (const x of [15.45, 16.375, 17.3]) {
+          lathe(g, [[0, 0], [0.08, 0], [0.12, 0.05], [0.1, 0.06], [0, 0.04]], x, T, CZ2 - 0.08, std(0xa45a2c, 0.8), 14);
+          const f = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.09, 6), FLAME);
+          f.position.set(x, T + 0.1, CZ2 - 0.08);
+          scene.add(f);
+        }
+        const flowersIn = (x, z, h, white, seed) => {
+          const rr = rng(seed);
+          lathe(g, [[0, 0], [0.12, 0], [0.2, 0.15], [0.16, 0.42], [0.09, 0.55], [0.12, 0.62], [0, 0.6]], x, T, z, BRASS, 20);
+          for (let i = 0; i < 40; i++) {
+            const u = rr() * Math.PI * 2,
+              rad = Math.sqrt(rr()) * 0.32,
+              f = new THREE.Mesh(LEAF_G, white ? std(0xf7f4ec, 0.7) : rr() < 0.5 ? L.leaf1 : L.leaf2);
+            f.scale.set(white ? 0.07 : 0.05, white ? 0.06 : 0.015, white ? 0.07 : 0.2);
+            f.position.set(x + Math.cos(u) * rad, T + 0.62 + h * (0.4 + rr() * 0.6), z + Math.sin(u) * rad * 0.6);
+            f.rotation.set(rr() * 3, rr() * 6, rr());
+            g.add(f);
+          }
+          if (white) for (let i = 0; i < 8; i++) tube(g, [[x, T + 0.5, z], [x + (rr() - 0.5) * 0.4, T + 0.62 + h * 0.7, z + (rr() - 0.5) * 0.2]], 0.008, L.leaf2, 4);
+        };
+        flowersIn(14.5, BZ + 0.75, 0.55, true, 71);
+        flowersIn(18.25, BZ + 0.75, 0.55, true, 72);
+        flowersIn(13.95, BZ + 0.9, 0.9, false, 73);
+        flowersIn(18.8, BZ + 0.9, 0.9, false, 74);
+        // brass bells on chains from the ceiling, either side of the arch
+        const bell = (x, y, z, s) => {
+          lathe(g, [[0, 0], [0.2, 0], [0.19, 0.04], [0.14, 0.18], [0.1, 0.32], [0.04, 0.36], [0, 0.36]].map(([a, b]) => [a * s, b * s]), x, y, z, BRASS, 24);
+          const c = new THREE.Mesh(new THREE.SphereGeometry(0.035 * s, 8, 6), BRASS);
+          c.position.set(x, y - 0.03, z);
+          g.add(c);
+        };
+        for (const x of [AX - 0.3, AX + AW + 0.3]) {
+          boxMesh(x - 0.01, BZ + 0.6, x + 0.01, BZ + 0.62, 5.0, TOPY, BRASS);
+          bell(x, 6.3, BZ + 0.61, 1.2);
+          bell(x, 5.0 - 0.05, BZ + 0.61, 1.0);
+        }
+        // a brass bell lantern from the ceiling, lit inside
+        {
+          const lz = 7.0;
+          boxMesh(CX - 0.01, lz - 0.01, CX + 0.01, lz + 0.01, 8.6, CEIL, BRASS);
+          lathe(g, [[0, 0], [0.42, 0], [0.4, 0.06], [0.3, 0.32], [0.2, 0.6], [0.07, 0.7], [0, 0.7]], CX, 7.95, lz, new THREE.MeshStandardMaterial({ color: 0xb8893f, metalness: 1, roughness: 0.3, side: THREE.DoubleSide }), 32);
+          const b = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), glowMat(0xffc070, 2.2));
+          b.position.set(CX, 8.1, lz);
+          scene.add(b);
+        }
+        // a plant in a brass pot by the cabinet, a jute rug and a brass urli of floating flowers
+        plant(14.35, 6.25, "monstera", 0.8, 0, BRASS, true, false);
+        softRug([14.6, 7.3, 18.15, 11.7], "jute", "#b99c74", "#8d7152", 33);
+        {
+          const ux = CX,
+            uz = 9.5;
+          lathe(g, [[0, 0], [0.3, 0], [0.62, 0.12], [0.78, 0.34], [0.8, 0.38], [0.76, 0.38], [0.6, 0.18], [0.3, 0.08], [0, 0.08]], ux, 0.055, uz, BRASS, 40);
+          for (const s of [-1, 1]) {
+            const h = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.02, 8, 16), BRASS);
+            h.position.set(ux + s * 0.83, 0.42, uz);
+            h.rotation.y = Math.PI / 2;
+            g.add(h);
+          }
+          const water = new THREE.Mesh(new THREE.CircleGeometry(0.68, 40), std(0x6f6a5a, 0.08));
+          water.rotation.x = -Math.PI / 2;
+          water.position.set(ux, 0.33, uz);
+          g.add(water);
+          const rr = rng(75);
+          for (let i = 0; i < 46; i++) {
+            const a = rr() * Math.PI * 2,
+              r = Math.sqrt(rr()) * 0.6,
+              f = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), [std(0xc8202a, 0.7), std(0xf6f2e8, 0.7), std(0xe8891c, 0.7)][i % 3]);
+            f.scale.y = 0.5;
+            f.position.set(ux + Math.cos(a) * r, 0.35, uz + Math.sin(a) * r);
+            g.add(f);
+          }
+          colliders.push({ x1: ux - 0.8, z1: uz - 0.8, x2: ux + 0.8, z2: uz + 0.8, y1: 0, y2: 0.4 });
+        }
       }
-      plant(14.25, 4.35, "snake", 0.75, 0, L.potTerra);
-      plant(18.5, 4.35, "snake", 0.75, 0, L.potTerra);
-      softRug([14.6, 6.2, 18.2, 9.0], "border", "#c9a46a", "#8c3b2a", 33);
 
       // ---- Bedroom 2 (rear right), after the reference ----
       // A deep green venetian-plaster bed wall with a fluted brass panel behind the headboard, an
@@ -4834,31 +5118,7 @@
         disc.position.set(WX - 0.13, py, pz);
         scene.add(disc);
         uvBox(WX - 0.62, pz - 1.75, WX - 0.07, pz + 1.75, py - 0.75, py - 0.65, L.walnut); // shelf
-        {
-          // a seated Ganesha in white marble: lotus base, body, folded legs, head, ears, trunk, crown
-          const ix = WX - 0.38,
-            iy = py - 0.65;
-          lathe(g, [[0, 0], [0.3, 0], [0.33, 0.05], [0.26, 0.1], [0.3, 0.13], [0, 0.13]], ix, iy, pz, IDOL, 28);
-          const part = (geo, x, y, z, sx = 1, sy = 1, sz = 1) => {
-            const m = new THREE.Mesh(geo, IDOL);
-            m.position.set(ix + x, iy + y, pz + z);
-            m.scale.set(sx, sy, sz);
-            g.add(m);
-            return m;
-          };
-          const S = new THREE.SphereGeometry(1, 20, 14);
-          part(S, -0.02, 0.2, 0, 0.17, 0.08, 0.3); // folded legs
-          part(S, 0, 0.36, 0, 0.15, 0.2, 0.17); // body
-          part(S, -0.06, 0.32, 0, 0.11, 0.12, 0.13); // belly
-          part(S, 0, 0.62, 0, 0.12, 0.12, 0.11); // head
-          for (const s of [-1, 1]) {
-            part(S, 0.02, 0.62, s * 0.14, 0.03, 0.12, 0.09); // ears
-            part(S, -0.03, 0.42, s * 0.18, 0.05, 0.05, 0.06); // hands
-            part(S, 0.0, 0.52, s * 0.15, 0.04, 0.04, 0.05); // upper hands
-          }
-          tube(g, [[ix - 0.1, iy + 0.6, pz], [ix - 0.14, iy + 0.48, pz + 0.01], [ix - 0.13, iy + 0.38, pz + 0.05], [ix - 0.1, iy + 0.33, pz + 0.1]], 0.03, IDOL, 16); // trunk
-          lathe(g, [[0, 0], [0.07, 0], [0.04, 0.14], [0.015, 0.2], [0, 0.21]], ix, iy + 0.71, pz, std(0xd8b46a, 0.35, 0.8), 16); // crown
-        }
+        ganeshaIdol(g, WX - 0.38, py - 0.65, pz, 0, 1, IDOL, std(0xd8b46a, 0.35, 0.8)); // in white marble
         // upholstered bench
         const bz1 = 41.65,
           bz2 = 42.95;
@@ -6331,6 +6591,7 @@
           [0, 53.75, 17, 68.75, "n"], // living area
           [17.375, 53.75, 30.5, 71.75, "w"], // M. Bedroom
           [0, 0, 13.25, 17.75, "e"], // Bedroom 1
+          [13.625, 3.5, 19.125, 13.42, ""], // Pooja: a lit cove around the ceiling
           [19.5, 3.5, 30.5, 17.75, "w"], // Bedroom 2
         ]) {
           const B = 1.4,
@@ -7225,12 +7486,21 @@
         },
         { n: "Passage downlight", room: "passage", w: 0.5, dl: [[16.4, 15.6]] },
         {
-          n: "Pooja lamps",
+          n: "Pooja lights",
           room: "passage",
           w: 0.5,
+          dl: [
+            [16.375, 8.2],
+            [16.375, 11.2],
+          ],
           pick: [
-            [16.375, 5.2, 3.64, 0.5],
-            [16.375, 2.84, 4.4, 1.1],
+            [14.325, 4.7, 3.63, 0.3], // behind the jaali panels
+            [18.425, 4.7, 3.63, 0.3],
+            [15.025, 0, 3.66, 0.3], // the arch outline
+            [16.375, 6.5, 3.725, 0.3], // the halo behind the OM
+            [16.375, 1.1, 3.64, 0.3], // under the cabinet
+            [16.375, 4.5, 4.25, 2.0], // samai and diya flames
+            [16.375, 8.1, 7.0, 0.3], // the bell lantern
           ],
         },
         {
@@ -8207,9 +8477,6 @@
         { id: "ceramic_vase_02", at: [27.1, 24.2], y: 2.9, s: 0.8 },
         // entry console: a row of books between the lamp and the vase
         { id: "book_encyclopedia_set_01", at: [11.1, 24.4], y: 3.0, yaw: Math.PI / 2, s: 0.7 },
-        // pooja: brass vases
-        { id: "brass_vase_01", at: [15.2, 3.85], y: 2.62, s: 0.6 },
-        { id: "brass_vase_02", at: [17.55, 3.85], y: 2.62, s: 0.6 },
         // bedside: clock, picture frame, vase
         { id: "alarm_clock_01", at: [1.5, 5.0], y: 2.08, yaw: Math.PI / 2 },
         { id: "standing_picture_frame_01", at: [29.55, 61.35], y: 2.08, yaw: -Math.PI / 2 },
