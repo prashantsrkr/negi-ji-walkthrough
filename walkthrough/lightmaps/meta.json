@@ -1,0 +1,53 @@
+{
+  "hash": "884:2048x344:436061159",
+  "atlas": {
+    "w": 2048,
+    "h": 344,
+    "pad": 2,
+    "texelsPerFt": 3
+  },
+  "lightmap": {
+    "file": "lightmap.lmz",
+    "planes": 4,
+    "encoding": "sqrt, 8-bit; plane 0 = sky + rooms 0-2, then 4 rooms per plane"
+  },
+  "skyMax": 1.25,
+  "lampMax": 6.189952850341797,
+  "rooms": [
+    "stair",
+    "lobby",
+    "entry",
+    "dining",
+    "kitchen",
+    "living",
+    "passage",
+    "b1",
+    "b2",
+    "mbed",
+    "t1",
+    "tr",
+    "pw",
+    "util",
+    "store"
+  ],
+  "volume": {
+    "file": "volume.bin",
+    "min": [
+      -1,
+      -1,
+      -1
+    ],
+    "step": 1,
+    "n": [
+      34,
+      13,
+      82
+    ]
+  },
+  "samples": {
+    "texel": 64,
+    "lamp": 8,
+    "probe": 48
+  },
+  "bakedAt": "2026-11-30T02:43:15.399Z"
+}

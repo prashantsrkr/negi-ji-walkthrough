@@ -1,0 +1,37 @@
+# First Floor Walk-through
+
+An interactive 3D walk-through of a first-floor plan, built with [three.js](https://threejs.org)
+(r160). Everything is generated in code: walls and openings from the architect's plan, furniture,
+exterior, garden and hills.
+
+![Version 1 vs version 2 lighting](docs/lighting-comparison.png)
+
+## Versions
+
+| | Folder | What it is |
+|---|---|---|
+| **v2** (current) | [`walkthrough/`](walkthrough/) | Adds baked lighting (lightmaps + furniture light grid), sky reflections, AgX tone mapping with auto exposure, and bloom. Needs a web server. |
+| v1 | [`v1/negi-ji-walkthrough.html`](v1/negi-ji-walkthrough.html) | The single-file version. Opens straight from disk. |
+
+## Features
+
+- Walk the floor (WASD / arrows, mouse look), open and close doors (E), toggle ceilings & roof (C),
+  room labels (L) and the mini-map (M)
+- Time-of-day slider with a moving sun, live shadows and lamps that switch on room by room at dusk
+- Room tour (T): glides through every room and captions its name and plan size
+- Fly-around (O): flies out through the roof, orbits the house and returns
+- Interior themes: Warm Scandinavian (2) and Warm walnut (3)
+- Phones and tablets: drag to look, on-screen arrows, large buttons along the bottom
+
+## Run v2 locally
+
+```bash
+npx serve walkthrough
+```
+
+Then open the printed address. See [`walkthrough/README.md`](walkthrough/README.md) for deployment
+and for re-baking the lighting after plan changes (`walkthrough/tools/bake`).
+
+## Dependencies
+
+three.js and its add-ons load from cdn.jsdelivr.net (pinned to 0.160.0). No other downloads.

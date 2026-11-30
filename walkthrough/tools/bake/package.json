@@ -1,0 +1,15 @@
+{
+  "name": "walkthrough-light-bake",
+  "private": true,
+  "type": "module",
+  "description": "Bakes the walkthrough's lightmaps (sky + per-room lamps, with occlusion and one bounce) and the furniture light grid.",
+  "scripts": {
+    "bake": "node bake.mjs",
+    "bake:quick": "node bake.mjs --quick"
+  },
+  "dependencies": {
+    "playwright": "^1.47.0",
+    "three": "0.160.0",
+    "three-mesh-bvh": "0.10.0"
+  }
+}
