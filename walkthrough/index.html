@@ -1449,7 +1449,7 @@
       const ROOMS = [
         {
           n: "Bedroom 1 (rear left)",
-          f: "wood",
+          f: "marble",
           r: [
             [0, 0, 13.25, 17.75],
             [0, 17.75, 6.5, 19.5],
@@ -1987,6 +1987,9 @@
         throwRust: fabric(0xa4532f, 0.95),
         throwOat: fabric(0xc9a97a, 0.95),
         throwNavy: fabric(0x26324a, 0.95),
+        throwKnit: fabric(0x8c7760, 0.95),
+        sandFab: fabric(0xcdbda4, 0.95),
+        taupeFab: fabric(0x9e8b74, 0.95),
         ceramic: std(0xf7f5f0, 0.15),
         ceramicDark: std(0x3b3632, 0.35),
         shade: new THREE.MeshStandardMaterial({
@@ -2049,7 +2052,7 @@
           c.stroke();
         }
       }, 82);
-      for (const k of ["velvetGreen", "velvetBlue", "velvetRust", "boucle", "linenFab", "oatFab", "charcoalFab", "leather", "outdoorFab", "duvetOat", "duvetSage", "duvetSlate", "throwRust", "throwOat", "throwNavy"])
+      for (const k of ["velvetGreen", "velvetBlue", "velvetRust", "boucle", "linenFab", "oatFab", "charcoalFab", "leather", "outdoorFab", "duvetOat", "duvetSage", "duvetSlate", "throwRust", "throwOat", "throwNavy", "throwKnit", "sandFab", "taupeFab"])
         SOFT_MATS.add(L[k]);
       SOFT_MATS.add(F.linen);
       L.mirror = F.mirror; // vanity and round mirrors asked for L.mirror, which did not exist (they rendered flat white)
@@ -3392,18 +3395,24 @@
       }
 
       /* ---------- beds ---------- */
-      function luxBed(r, facing, duvet, throwMat, headMat, { lumbar = true } = {}) {
+      // opts: lumbar cushion; plain (one deep upholstered headboard instead of channels); baseMat
+      // (an upholstered base instead of walnut); cushions (materials of a row of square cushions)
+      function luxBed(r, facing, duvet, throwMat, headMat, { lumbar = true, plain = false, baseMat = null, cushions = null } = {}) {
         const { g, W: w, D } = place(r, facing),
           hw = w + 0.6,
           seed = Math.floor(r[0] * 11 + r[1] * 5);
-        // upholstered headboard: vertical channels on a backing panel
-        soft(g, hw, 4.6, 0.22, 0, 2.3, -D / 2 + 0.11, headMat, { r: 0.08, wr: 0.004, seed });
-        const nCh = Math.max(6, Math.round(hw / 0.7)),
-          chW = (hw - 0.16) / nCh;
-        for (let i = 0; i < nCh; i++)
-          soft(g, chW + 0.01, 4.25, 0.22, -hw / 2 + 0.08 + chW * (i + 0.5), 2.36, -D / 2 + 0.3, headMat, { r: 0.1, crownFront: 0.06, wr: 0.006, seed: seed + i });
-        // walnut base on a recessed plinth
-        ubox(g, w, 0.9, D - 0.35, 0, 0.6, 0.175, L.walnut);
+        if (plain) soft(g, hw, 4.0, 0.5, 0, 2.0, -D / 2 + 0.25, headMat, { r: 0.2, crownFront: 0.05, crownTop: 0.03, wr: 0.006, seed });
+        else {
+          // upholstered headboard: vertical channels on a backing panel
+          soft(g, hw, 4.6, 0.22, 0, 2.3, -D / 2 + 0.11, headMat, { r: 0.08, wr: 0.004, seed });
+          const nCh = Math.max(6, Math.round(hw / 0.7)),
+            chW = (hw - 0.16) / nCh;
+          for (let i = 0; i < nCh; i++)
+            soft(g, chW + 0.01, 4.25, 0.22, -hw / 2 + 0.08 + chW * (i + 0.5), 2.36, -D / 2 + 0.3, headMat, { r: 0.1, crownFront: 0.06, wr: 0.006, seed: seed + i });
+        }
+        // base on a recessed plinth: walnut, or upholstered
+        if (baseMat) soft(g, w + 0.1, 1.0, D - 0.45, 0, 0.62, 0.225, baseMat, { r: 0.16, crownSide: 0.02, wr: 0.005, seed: seed + 30 });
+        else ubox(g, w, 0.9, D - 0.35, 0, 0.6, 0.175, L.walnut);
         lbox(g, w - 0.6, 0.15, D - 0.9, 0, 0.075, 0.2, L.blackMetal);
         // mattress in a fitted sheet
         const mw = w - 0.2,
@@ -3428,6 +3437,12 @@
           pillow(g, w / 2 - 0.45, 1.15, 0.58, (s * w) / 4, 2.22, -D / 2 + 1.27, -1.15, 0, s * 0.03, F.linen, { corner: 0.06, seed: seed + 9 + s });
         }
         if (lumbar) pillow(g, w * 0.4, 0.65, 0.3, 0, 2.2, -D / 2 + 1.72, -0.35, 0, 0, throwMat, { corner: 0.06, seed });
+        if (cushions) {
+          const n = cushions.length,
+            span = w * 0.78;
+          cushions.forEach((m, i) => pillow(g, 1.2, 1.2, 0.42, -span / 2 + (span / n) * (i + 0.5), 2.45, -D / 2 + 1.75 + (i % 2) * 0.05, -0.4, 0, (i - (n - 1) / 2) * 0.05, m, { corner: 0.08, chop: 0.25, seed: seed + 40 + i }));
+          pillow(g, 1.6, 0.6, 0.3, 0, 2.2, -D / 2 + 2.15, -0.3, 0, 0, F.linen, { corner: 0.06, seed: seed + 50 });
+        }
         colliders.push(rc(r, 0, 2.2));
       }
 
@@ -3639,26 +3654,170 @@
       /* =====================================================================
    ROOM BY ROOM
    ===================================================================== */
-      // ---- Bedroom 1 (rear left) ----
-      luxBed([0, 5.6, 7.2, 12.1], "E", L.duvetOat, L.throwRust, L.boucle);
-      nightstand([0.38, 3.9, 1.9, 5.3]);
-      nightstand([0.38, 12.4, 1.9, 13.8]);
-      bench([7.45, 6.9, 8.75, 10.8], L.velvetGreen);
+      // ---- Bedroom 1 (rear left), after the references ----
+      // Headboard wall: vein-cut travertine slabs in the middle with LED seams, oak slats each side
+      // with slim brass wall lights, upholstered wings behind floating oak nightstands; a plain
+      // upholstered bed in cream with layered cushions and a knit throw, a channel-tufted bench, a
+      // textured rug. An L-shaped wardrobe fills the south-west corner: greige doors with long black
+      // pulls, a walnut end panel and a walnut open column with lit shelves and drawers.
+      {
+        const WT = 9.3 - 0.05, // wardrobe and wall panels stop under the ceiling bulkhead (BULK_Y, declared later)
+          LED = glowMat(0xffd2a0, 1.5),
+          OAKS = new THREE.MeshStandardMaterial({ map: grainTex(32, 34, 52, 75), roughness: 0.55 }),
+          OAKN = new THREE.MeshStandardMaterial({ map: grainTex(30, 30, 60, 76), roughness: 0.5 }),
+          WALN = new THREE.MeshStandardMaterial({ map: grainTex(24, 30, 38, 77), roughness: 0.55 }),
+          DOORM = std(0xd6cdc0, 0.55),
+          PULL = std(0x161616, 0.4, 0.5),
+          DARK = std(0x2a2019, 0.8),
+          BOUC = fabric(0xe6dccb, 1),
+          g = grp(0, 0);
+        SOFT_MATS.add(BOUC);
+        const TRAV = new THREE.MeshStandardMaterial({
+          map: makeTex(1024, 3.6, (c, n, r) => {
+            // vein-cut travertine: soft warm clouds, faint horizontal bands and elongated pores
+            c.fillStyle = "#d8c7aa";
+            c.fillRect(0, 0, n, n);
+            c.filter = "blur(30px)";
+            for (let i = 0; i < 50; i++) {
+              const v = r();
+              c.fillStyle = v < 0.5 ? `rgba(236,222,198,${0.25 + r() * 0.25})` : `rgba(190,166,130,${0.15 + r() * 0.2})`;
+              c.beginPath();
+              c.ellipse(r() * n, r() * n, 120 + r() * 260, 20 + r() * 60, 0, 0, Math.PI * 2);
+              c.fill();
+            }
+            c.filter = "blur(2px)";
+            for (let i = 0; i < 70; i++) {
+              const y = r() * n;
+              c.strokeStyle = r() < 0.5 ? `rgba(245,234,212,${0.1 + r() * 0.15})` : `rgba(170,145,108,${0.08 + r() * 0.12})`;
+              c.lineWidth = 1 + r() * 6;
+              c.beginPath();
+              c.moveTo(0, y);
+              for (let x = 0; x <= n; x += 128) c.lineTo(x, y + Math.sin(x * 0.006 + i) * 6);
+              c.stroke();
+            }
+            c.filter = "none";
+            for (let i = 0; i < 1400; i++) {
+              c.fillStyle = `rgba(150,124,90,${0.2 + r() * 0.3})`;
+              c.beginPath();
+              c.ellipse(r() * n, r() * n, 1 + r() * 4, 0.6 + r() * 1.2, 0, 0, Math.PI * 2);
+              c.fill();
+            }
+          }, 87),
+          roughness: 0.6,
+        });
+        TRAV.userData.noBake = true; // like the TV wall marble: the light grid is too coarse this close to a wall
+        // ----- headboard wall (x = 0, facing +X) -----
+        const S1 = 5.1,
+          S2 = 12.6; // the travertine, centred on the bed
+        for (const [z1, z2] of [[S1, (S1 + S2) / 2], [(S1 + S2) / 2, S2]])
+          for (const [y1, y2] of [[0, WT / 2], [WT / 2, WT]]) uvBox(0, z1 + 0.01, 0.1, z2 - 0.01, y1 + 0.01, y2 - 0.01, TRAV);
+        boxMesh(0, S1, 0.05, S2, 0, WT, std(0x9d8a70, 0.8)); // the slab joints show this
+        for (const [a, b] of [[3.3, S1], [S2, 14.4]]) {
+          boxMesh(0, a, 0.03, b, 0, WT, DARK);
+          for (let z = a + 0.03; z < b - 0.08; z += 0.13) uvBox(0.03, z, 0.11, z + 0.085, 0, WT, OAKS);
+        }
+        for (const z of [S1, S2]) boxMesh(0.02, z - 0.025, 0.11, z + 0.025, 0.05, WT, LED); // LED seams beside the stone
+        // slim brass wall lights on the slats
+        for (const z of [4.2, 13.5]) {
+          uvBox(0.11, z - 0.07, 0.2, z + 0.07, 4.3, 6.3, L.brass);
+          boxMesh(0.2, z - 0.035, 0.21, z + 0.035, 4.4, 6.2, LED);
+        }
+        // upholstered wings behind the nightstands, and the nightstands floating in front of them
+        for (const [a, b] of [[3.3, 5.35], [12.35, 14.4]]) soft(g, 0.35, 3.6, b - a, 0.29, 1.8, (a + b) / 2, BOUC, { r: 0.12, crownFront: 0.04, wr: 0.005, seed: Math.round(a * 7) });
+        for (const [a, b] of [[3.5, 5.15], [12.55, 14.2]]) {
+          uvBox(0.46, a, 2.1, b, 0.95, 2.05, OAKN);
+          boxMesh(2.1, a + 0.05, 2.105, b - 0.05, 1.49, 1.51, std(0x6e5a44, 0.8)); // drawer seam
+          for (const y of [1.22, 1.78]) boxMesh(2.1, (a + b) / 2 - 0.25, 2.12, (a + b) / 2 + 0.25, y - 0.012, y + 0.012, std(0x6e5a44, 0.6)); // finger pulls
+          colliders.push({ x1: 0.4, z1: a, x2: 2.1, z2: b, y1: 0, y2: 2.05 });
+        }
+        // nightstand decor: a stoneware vase of olive sprigs, books and a bowl; a white vase and a candle
+        lathe(g, [[0, 0], [0.12, 0], [0.2, 0.15], [0.17, 0.38], [0.08, 0.48], [0.09, 0.55], [0, 0.55]], 1.25, 2.05, 3.95, std(0xcfc3ae, 0.7), 22);
+        for (let i = 0; i < 2; i++) lbox(g, 0.75, 0.08, 0.6, 1.3, 2.09 + i * 0.08, 4.65, [L.linenFab, L.oatFab][i]);
+        lathe(g, [[0, 0], [0.1, 0], [0.22, 0.1], [0.2, 0.11], [0.08, 0.02], [0, 0.02]], 1.3, 2.21, 4.65, std(0x8f7458, 0.5), 20);
+        lathe(g, [[0, 0], [0.1, 0], [0.18, 0.2], [0.12, 0.42], [0.06, 0.5], [0, 0.5]], 1.25, 2.05, 13.8, L.ceramic, 22);
+        lathe(g, [[0, 0], [0.11, 0], [0.11, 0.22], [0, 0.22]], 1.3, 2.05, 13.0, FIT.wax, 18);
+        const sprig = (x, y, z, h, seed) => {
+          const rr = rng(seed);
+          for (let b = 0; b < 5; b++) {
+            const a = b * 1.3 + rr(),
+              top = [x + Math.cos(a) * 0.35, y + h * (0.7 + rr() * 0.3), z + Math.sin(a) * 0.35];
+            tube(g, [[x, y, z], [(x + top[0]) / 2, y + h * 0.5, (z + top[2]) / 2], top], 0.008, L.trunk, 8);
+            for (let k = 0; k < 8; k++) {
+              const t = 0.3 + k * 0.09,
+                lf = new THREE.Mesh(LEAF_G, k % 2 ? L.leaf2 : L.leaf3);
+              lf.scale.set(0.035, 0.012, 0.12);
+              lf.position.set(x + (top[0] - x) * t, y + (top[1] - y) * t, z + (top[2] - z) * t);
+              lf.rotation.set(rr() - 0.5, rr() * 6, rr() - 0.5);
+              g.add(lf);
+            }
+          }
+        };
+        sprig(1.25, 2.55, 3.95, 1.0, 41);
+        sprig(1.25, 2.5, 13.8, 0.8, 42);
+        // the bed: plain upholstered headboard and base, cream bedding, cushions and a knit throw
+        luxBed([0.1, 5.6, 7.3, 12.1], "E", F.linen, L.throwKnit, BOUC, { lumbar: false, plain: true, baseMat: BOUC, cushions: [L.sandFab, L.taupeFab, L.taupeFab, L.sandFab] });
+        // channel-tufted bench at the foot of the bed
+        {
+          const b = grp(8.3, 8.85);
+          lbox(b, 1.3, 0.1, 4.8, 0, 0.05, 0, DARK);
+          const n = 7,
+            L5 = 5.0;
+          for (let i = 0; i < n; i++) soft(b, 1.5, 1.4, L5 / n + 0.02, 0, 0.8, -L5 / 2 + (L5 / n) * (i + 0.5), BOUC, { r: 0.22, crownTop: 0.05, crownSide: 0.03, wr: 0.006, seed: 50 + i });
+          colliders.push({ x1: 7.55, z1: 6.35, x2: 9.05, z2: 11.35, y1: 0, y2: 1.5 });
+        }
+        // travertine drum table beside the armchair
+        lcyl(g, 0.55, 0.55, 1.7, 7.0, 0.85, 1.45, TRAV, 40);
+        lathe(g, [[0, 0], [0.12, 0], [0.24, 0.1], [0.22, 0.11], [0.1, 0.02], [0, 0.02]], 7.0, 1.7, 1.45, std(0xe9e2d6, 0.5), 20);
+        colliders.push({ x1: 6.45, z1: 0.9, x2: 7.55, z2: 2.0, y1: 0, y2: 1.7 });
+        // ----- L-shaped wardrobe in the south-west corner -----
+        // west run: x 0..2 from z 14.45 to the corner; south run: in the niche, z 17.75..19.5, x 0..6.5
+        const P = 0.27; // plinth height
+        uvBox(0, 14.45, 2.03, 14.55, 0, WT, WALN); // walnut end panel
+        boxMesh(0, 14.55, 1.97, 17.75, 0, WT, DARK); // carcass (shows in the door gaps and the top reveal)
+        boxMesh(0, 17.75, 5.15, 19.5, 0, WT, DARK);
+        boxMesh(0, 17.75, 6.5, 19.5, WT, CEIL, M.wall); // closes the niche above the wardrobe
+        const door = (x1, z1, x2, z2) => boxMesh(x1, z1, x2, z2, P, WT - 0.14, DOORM);
+        for (const [a, b] of [[14.55, 16.15], [16.15, 17.75]]) door(1.97, a + 0.008, 2.02, b - 0.008);
+        for (const [a, b] of [[2.03, 3.6], [3.6, 5.15]]) door(a + 0.008, 17.7, b - 0.008, 17.75);
+        boxMesh(1.9, 14.55, 2.0, 17.75, 0, P - 0.02, std(0x3a2e25, 0.7)); // recessed plinths
+        boxMesh(2.0, 17.75, 5.15, 17.8, 0, P - 0.02, std(0x3a2e25, 0.7));
+        // long black pulls at each pair's meeting edges
+        for (const z of [16.07, 16.23]) boxMesh(2.02, z - 0.02, 2.05, z + 0.02, 2.2, 6.4, PULL);
+        for (const x of [3.52, 3.68]) boxMesh(x - 0.02, 17.67, x + 0.02, 17.7, 2.2, 6.4, PULL);
+        // walnut open column: lit shelves, two drawers, shoes at the bottom
+        uvBox(5.15, 17.7, 5.25, 19.5, 0, WT, WALN);
+        uvBox(6.4, 17.7, 6.5, 19.5, 0, WT, WALN);
+        uvBox(5.25, 19.4, 6.4, 19.5, 0, WT, WALN);
+        uvBox(5.25, 17.75, 6.4, 19.4, 0, 0.2, WALN);
+        const shelves = [1.75, 3.85, 5.65, 7.45];
+        for (const y of [...shelves, WT - 0.1]) uvBox(5.25, 17.75, 6.4, 19.4, y - 0.08, y + (y > 9 ? 0.1 : 0), WALN);
+        for (const [y1, y2] of [[1.79, 2.8], [2.84, 3.77]]) {
+          boxMesh(5.27, 17.7, 6.38, 17.76, y1, y2, DOORM); // drawer fronts
+        }
+        boxMesh(5.6, 17.67, 6.05, 17.7, 3.72, 3.75, PULL);
+        boxMesh(5.6, 17.67, 6.05, 17.7, 2.75, 2.78, PULL);
+        const lit = [1.75 - 0.08, 5.65 - 0.08, 7.45 - 0.08, WT - 0.1 - 0.08];
+        for (const y of lit) boxMesh(5.3, 19.3, 6.35, 19.36, y - 0.03, y, LED); // light strips at the back of each open shelf
+        colliders.push({ x1: 0, z1: 14.45, x2: 2.05, z2: 17.75, y1: 0, y2: WT }, { x1: 0, z1: 17.67, x2: 6.5, z2: 19.5, y1: 0, y2: WT });
+        // its contents: a pair of shoes, a vase of dried stems and books, a storage box
+        for (const dx of [-0.13, 0.13]) {
+          const s = grp(5.82 + dx, 18.5);
+          lbox(s, 0.16, 0.08, 0.7, 0, 0.24, 0, std(0xc8a27c, 0.5));
+          lbox(s, 0.14, 0.3, 0.16, 0, 0.35, 0.25, std(0xc8a27c, 0.5));
+        }
+        lathe(g, [[0, 0], [0.09, 0], [0.12, 0.2], [0.07, 0.38], [0.05, 0.42], [0, 0.42]], 5.6, 3.85, 18.6, std(0x8c8378, 0.6), 18);
+        sprig(5.6, 4.25, 18.6, 0.9, 43);
+        lathe(g, [[0, 0], [0.1, 0], [0.11, 0.3], [0, 0.3]], 6.05, 3.85, 18.7, L.ceramic, 18);
+        for (let i = 0; i < 3; i++) lbox(g, 0.8, 0.07, 0.95, 5.82, 5.65 + 0.035 + i * 0.07, 18.6, [L.linenFab, L.charcoalFab, L.oatFab][i]);
+        lbox(g, 0.95, 0.6, 1.2, 5.82, 7.45 + 0.3, 18.6, std(0xd8cdb9, 0.7));
+        lbox(g, 0.99, 0.08, 1.24, 5.82, 7.45 + 0.62, 18.6, std(0xcfc3ad, 0.7));
+      }
       mediaConsole([11.95, 4.9, 13.25, 9.6], "W");
       tv([13.1, 5.9, 13.25, 8.6]);
-      registerReplace(loungeChair(9.1, 1.95, "S", 2.3, L.velvetRust), "modern_arm_chair_01", 3.0);
-      floorLamp(7.35, 0.85);
+      loungeChair(9.1, 1.95, "S", 2.3, L.boucle); // a boucle lounge chair, as in the reference
       plant(0.85, 0.85, "fiddle", 1.0);
       plant(12.65, 12.85, "snake", 0.9, 0, L.potBlack);
-      softRug([4.3, 4.1, 10.6, 13.6], "border", "#ddd1bd", "#9b7b55", 31);
-      art(0, 8.85, "E", 4.6, 1.9, 6.6, 41, PAL.neutral);
-      uvBox(0, 17.75, 6.5, 19.5, 0.25, 8.4, L.walnut);
-      boxMesh(0, 17.85, 6.5, 19.5, 0, 0.25, L.blackMetal); // wardrobe (W/R)
-      colliders.push({ x1: 0, z1: 17.75, x2: 6.5, z2: 19.5, y1: 0, y2: 8.4 });
-      for (const x of [1.625, 3.25, 4.875])
-        boxMesh(x - 0.012, 17.735, x + 0.012, 17.75, 0.3, 8.3, L.blackMetal);
-      for (const x of [1.5, 1.75, 4.75, 5.0])
-        boxMesh(x - 0.025, 17.68, x + 0.025, 17.75, 2.6, 5.4, L.brass);
+      softRug([2.6, 3.5, 11.2, 14.2], "speckle", "#cdbfa8", "#b3a28a", 31);
 
       // ---- Rear balcony ----
       coffeeRound(19.8, -0.05, 0.5, 2.4);
@@ -6628,19 +6787,21 @@
           ],
         },
         {
-          n: "Bedroom 1 bedside lamps",
+          n: "Bedroom 1 wall lights",
           room: "b1",
           w: 0.3,
           pick: [
-            [1.14, 3.48, 4.6, 0.6],
-            [1.14, 3.48, 13.1, 0.6],
+            [0.205, 5.3, 4.2, 0.3],
+            [0.205, 5.3, 13.5, 0.3],
+            [0.065, 4.65, 5.1, 0.3], // LED seams beside the travertine
+            [0.065, 4.65, 12.6, 0.3],
           ],
         },
         {
-          n: "Bedroom 1 reading lamp",
+          n: "Bedroom 1 wardrobe shelves",
           room: "b1",
           w: 0.2,
-          pick: [[7.35, 5.35, 0.85, 0.6]],
+          pick: [1.655, 5.555, 7.355, 9.035].map((y) => [5.825, y, 19.33, 0.3]),
         },
         {
           n: "Bathroom 1 lights",
