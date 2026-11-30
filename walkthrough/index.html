@@ -3860,8 +3860,8 @@
         y1: 0,
         y2: 3.0,
       });
-      barStool(21.75, 32.0, "E");
-      barStool(21.75, 34.6, "E");
+      barStool(21.75, 31.9, "E");
+      barStool(21.75, 34.0, "E");
       {
         const g = grp(23.65, 33.3);
         const bowl = lcyl(g, 0.5, 0.25, 0.25, 0, 3.12, 0, L.ceramic, 24);
@@ -3879,6 +3879,121 @@
       }
       for (const z of [31.9, 33.3, 34.7]) pendant(23.65, z, 6.5, 0.34);
       plant(24.6, 24.5, "small", 0.6, 2.9, L.potTerra, false);
+      /* ---------- kitchen: wall units over the east run, and a lit shelf unit by the breakfast counter ----------
+         After the reference: open LED-lit display shelves, glass-front cabinets lit inside, handleless
+         gloss cabinets and an LED strip washing the marble splash; at the end of the breakfast counter a
+         tall open wooden shelf unit with lit shelves, fluted battens on the counter's seating side and a
+         glowing toe-kick. The LEDs come on at dusk with the under-cabinet lights / island pendants. */
+      {
+        const LACQUER = std(0xe9e3d9, 0.16),
+          LED = glowMat(0xffd2a0, 1.3),
+          PLATE = std(0xf4f1ea, 0.25),
+          g = grp(0, 0);
+        const X0 = 29.4, // front of the wall units (the splash is at x 30.46)
+          XB = 30.46,
+          Y0 = 4.8, // underside, 1.9 ft over the counter
+          Y1 = 7.6;
+        // open shelves: walnut box, two lit shelves, decor
+        const openShelves = (z1, z2, decor) => {
+          uvBox(X0, z1, XB, z1 + 0.08, Y0, Y1, L.walnut);
+          uvBox(X0, z2 - 0.08, XB, z2, Y0, Y1, L.walnut);
+          uvBox(X0, z1, XB, z2, Y1 - 0.1, Y1, L.walnut);
+          uvBox(X0, z1, XB, z2, Y0, Y0 + 0.1, L.walnut);
+          uvBox(XB - 0.05, z1, XB, z2, Y0, Y1, L.walnut); // back panel over the splash
+          const ys = [Y0 + 0.1, 5.75, 6.65];
+          for (const y of ys.slice(1)) uvBox(X0 + 0.02, z1 + 0.08, XB - 0.05, z2 - 0.08, y - 0.07, y, L.walnut);
+          for (const y of [5.75 - 0.07, 6.65 - 0.07, Y1 - 0.1]) boxMesh(X0 + 0.05, z1 + 0.1, X0 + 0.1, z2 - 0.1, y - 0.025, y, LED);
+          decor(ys);
+        };
+        // A: in the corner by the window
+        openShelves(25.62, 27.1, ([a, b, c]) => {
+          plant(29.95, 26.0, "small", 0.42, a, L.potStone, false);
+          lathe(g, [[0, 0], [0.16, 0], [0.18, 0.12], [0.22, 0.2], [0, 0.2]], 29.95, a, 26.75, L.walnut, 24); // bowl
+          for (const [dz, h] of [[25.95, 0.55], [26.25, 0.45], [26.55, 0.62]]) lathe(g, [[0, 0], [0.12, 0], [0.12, h], [0.1, h], [0.1, h + 0.04], [0, h + 0.04]], 29.9, b, dz, PLATE, 20); // jars
+          lathe(g, [[0, 0], [0.12, 0.02], [0.16, 0.3], [0.08, 0.55], [0.1, 0.62], [0, 0.62]], 29.95, c, 26.0, L.ceramicDark, 24); // vase
+          for (let i = 0; i < 3; i++) lbox(g, 0.62, 0.09, 0.5, 29.95, c + 0.05 + i * 0.09, 26.7, [L.leather, L.charcoalFab, L.oatFab][i]);
+        });
+        // B: glass-front cabinets, lit inside, with plates and cups
+        {
+          const z1 = 27.1,
+            z2 = 28.95;
+          uvBox(X0, z1, XB, z1 + 0.06, Y0, Y1, LACQUER);
+          uvBox(X0, z2 - 0.06, XB, z2, Y0, Y1, LACQUER);
+          uvBox(X0, z1, XB, z2, Y1 - 0.08, Y1, LACQUER);
+          uvBox(X0, z1, XB, z2, Y0, Y0 + 0.08, LACQUER);
+          uvBox(XB - 0.05, z1, XB, z2, Y0, Y1, L.walnut);
+          for (const y of [5.75, 6.7]) uvBox(X0 + 0.08, z1 + 0.06, XB - 0.05, z2 - 0.06, y - 0.05, y, L.walnut);
+          boxMesh(X0 + 0.1, z1 + 0.08, X0 + 0.16, z2 - 0.08, Y1 - 0.11, Y1 - 0.08, LED);
+          // plates standing on the lower shelf, cups on the upper
+          for (let i = 0; i < 6; i++) {
+            const p = lcyl(g, 0.36, 0.36, 0.03, 30.15, Y0 + 0.08 + 0.37, z1 + 0.25 + i * 0.07, PLATE, 28);
+            p.rotation.x = Math.PI / 2;
+          }
+          for (let i = 0; i < 4; i++) lathe(g, [[0, 0], [0.09, 0], [0.11, 0.22], [0.1, 0.22], [0.08, 0.02], [0, 0.02]], 29.95, 5.75, z1 + 0.95 + i * 0.25, PLATE, 18);
+          for (let i = 0; i < 3; i++) lathe(g, [[0, 0], [0.07, 0], [0.1, 0.4], [0.09, 0.4], [0.06, 0.02], [0, 0.02]], 29.95, 6.7, z1 + 0.4 + i * 0.4, M.glass, 18);
+          // two glass doors in slim lacquer frames
+          const dw = (z2 - z1 - 0.12) / 2;
+          for (let k = 0; k < 2; k++) {
+            const a = z1 + 0.06 + k * dw,
+              b = a + dw;
+            boxMesh(X0 - 0.06, a + 0.01, X0, a + 0.08, Y0 + 0.08, Y1 - 0.08, LACQUER);
+            boxMesh(X0 - 0.06, b - 0.08, X0, b - 0.01, Y0 + 0.08, Y1 - 0.08, LACQUER);
+            boxMesh(X0 - 0.06, a + 0.01, X0, b - 0.01, Y0 + 0.08, Y0 + 0.16, LACQUER);
+            boxMesh(X0 - 0.06, a + 0.01, X0, b - 0.01, Y1 - 0.16, Y1 - 0.08, LACQUER);
+            boxMesh(X0 - 0.04, a + 0.08, X0 - 0.02, b - 0.08, Y0 + 0.16, Y1 - 0.16, M.glass);
+          }
+        }
+        // C: handleless gloss cabinets past the hood
+        {
+          const z1 = 30.95,
+            z2 = 33.7;
+          uvBox(X0 + 0.05, z1, XB, z2, Y0, Y1, LACQUER);
+          const n = 2,
+            dw = (z2 - z1) / n;
+          for (let k = 0; k < n; k++) boxMesh(X0 - 0.01, z1 + k * dw + 0.015, X0 + 0.05, z1 + (k + 1) * dw - 0.015, Y0 + 0.02, Y1 - 0.02, LACQUER);
+          boxMesh(X0 - 0.02, z1 + dw - 0.015, X0, z1 + dw + 0.015, Y0, Y1, F.black); // the shadow gap between the doors
+        }
+        // D: open shelves over the sink
+        openShelves(33.7, 35.55, ([a, b, c]) => {
+          plant(29.95, 34.1, "small", 0.42, b, L.potTerra, false);
+          for (let i = 0; i < 2; i++) lathe(g, [[0, 0], [0.2, 0], [0.24, 0.14], [0.22, 0.14], [0.17, 0.02], [0, 0.02]], 29.95, a + i * 0.14, 34.9, PLATE, 24); // stacked bowls
+          bottle(g, 29.9, c, 34.2, 0.7, 0.1, FIT.oil);
+          candle(g, 29.95, c, 34.9);
+          lathe(g, [[0, 0], [0.12, 0.02], [0.16, 0.3], [0.08, 0.55], [0.1, 0.62], [0, 0.62]], 29.95, b, 34.95, L.ceramic, 24);
+        });
+        // LED strip along the front underside, washing the marble splash
+        for (const [z1, z2] of [[25.65, 28.95], [30.95, 35.5]]) boxMesh(X0 + 0.06, z1, X0 + 0.14, z2, Y0 - 0.025, Y0, LED);
+
+        // tall open shelf unit at the end of the breakfast counter (between the bar and the lounge)
+        {
+          const x1 = 20.95,
+            x2 = 22.6,
+            zf = 35.02,
+            zb = 35.6,
+            H = 8.7;
+          uvBox(x1, zf, x1 + 0.1, zb, 0, H, L.walnut);
+          uvBox(x2 - 0.1, zf, x2, zb, 0, H, L.walnut);
+          uvBox(x1, zf, x2, zb, H - 0.12, H, L.walnut);
+          uvBox(x1, zb - 0.06, x2, zb, 0, H, L.walnut); // back (seen from the lounge)
+          uvBox(x1 + 0.1, zf, x2 - 0.1, zb - 0.06, 0, 2.65, L.walnut); // closed base cupboard
+          boxMesh(x1 + 0.1, zf - 0.01, x2 - 0.1, zf, 1.32, 1.34, F.black); // its door seam
+          const shelves = [2.65, 3.85, 5.05, 6.25, 7.45];
+          for (const y of shelves.slice(1)) uvBox(x1 + 0.1, zf, x2 - 0.1, zb - 0.06, y - 0.08, y, L.walnut);
+          for (const y of [...shelves.slice(1).map((y) => y - 0.08), H - 0.12]) boxMesh(x1 + 0.12, zf + 0.05, x2 - 0.12, zf + 0.1, y - 0.025, y, LED);
+          const xc = (x1 + x2) / 2;
+          plant(xc - 0.3, 35.3, "small", 0.5, shelves[0], L.potStone, false);
+          lathe(g, [[0, 0], [0.12, 0.02], [0.18, 0.35], [0.1, 0.65], [0.12, 0.72], [0, 0.72]], xc + 0.4, shelves[0], 35.3, L.ceramic, 24);
+          for (let i = 0; i < 6; i++) lbox(g, 0.09 + (i % 3) * 0.03, 0.75 + (i % 2) * 0.12, 0.5, x1 + 0.3 + i * 0.13, shelves[1] + 0.4 + (i % 2) * 0.06, 35.3, [L.leather, L.charcoalFab, L.oatFab, L.throwRust, L.linenFab, L.throwNavy][i]);
+          plant(xc + 0.35, 35.3, "small", 0.45, shelves[1], L.potTerra, false);
+          lathe(g, [[0, 0], [0.22, 0], [0.26, 0.15], [0.24, 0.15], [0.18, 0.02], [0, 0.02]], xc - 0.25, shelves[2], 35.3, L.walnut, 24);
+          candle(g, xc + 0.4, shelves[2], 35.3);
+          plant(xc, 35.3, "small", 0.5, shelves[3], L.potStone, false);
+          colliders.push({ x1, z1: zf, x2, z2: zb, y1: 0, y2: H });
+        }
+        // the breakfast counter's seating side: fluted battens and a glowing toe-kick
+        for (let z = 31.38; z < 35.3; z += 0.16) boxMesh(22.77, z - 0.045, 22.85, z + 0.045, 0.24, 2.82, L.walnut);
+        boxMesh(22.86, 31.3, 22.9, 35.3, 0.02, 0.05, LED);
+      }
 
       // ---- Utility ----
       kRun([23, 38.6, 28, 40.5]);
@@ -5526,13 +5641,20 @@
           n: "Under-cabinet lights",
           room: "kitchen",
           w: 0.35,
-          pick: [[25.25, 5.185, 24.535, 2.5]],
+          pick: [
+            [25.25, 5.185, 24.535, 2.5],
+            [29.6, 6.0, 30.6, 6.2], // east run wall units: splash strip and shelf LEDs
+          ],
         },
         {
           n: "Island pendants",
           room: "kitchen",
           w: 0.65,
-          pick: [[23.65, 6.5, 33.3, 1.9]],
+          pick: [
+            [23.65, 6.5, 33.3, 1.9],
+            [21.78, 5.5, 35.3, 3.6], // shelf unit at the end of the breakfast counter
+            [22.88, 0.04, 33.3, 2.4], // toe-kick under the counter's seating side
+          ],
         },
         {
           n: "Living room chandelier",
