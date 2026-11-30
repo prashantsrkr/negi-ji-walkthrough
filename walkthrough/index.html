@@ -871,6 +871,58 @@
         );
       }
       const texMarble = tileTex(2, 4, 40, 22, 89, 3, "#cdbfa9", true, 5);
+      // warm beige polished marble in 4 ft slabs: soft clouds, a few flowing veins, fine joints
+      const seed2 = 17; // vein layout of the beige marble
+      const texBeigeMarble = makeTex(
+        1024,
+        8,
+        (g, S, r) => {
+          const ts = S / 2;
+          g.fillStyle = "#b9a889";
+          g.fillRect(0, 0, S, S);
+          for (let i = 0; i < 2; i++)
+            for (let j = 0; j < 2; j++) {
+              const l = 72 + (r() - 0.5) * 3;
+              g.fillStyle = `hsl(36,36%,${l}%)`;
+              g.fillRect(i * ts + 1.5, j * ts + 1.5, ts - 3, ts - 3);
+            }
+          blurred(g, S, 16, (b) => {
+            for (let i = 0; i < 60; i++) {
+              b.fillStyle = r() < 0.5 ? `rgba(232,216,188,${0.2 + r() * 0.25})` : `rgba(180,152,112,${0.12 + r() * 0.18})`;
+              b.beginPath();
+              b.ellipse(r() * S, r() * S, 60 + r() * 200, 30 + r() * 90, r() * 3, 0, Math.PI * 2);
+              b.fill();
+            }
+          });
+          for (const [k, w, a] of [[4, 5, 0.12], [1, 1.1, 0.35]])
+            blurred(g, S, k, (b) => {
+              const rr = rng(seed2);
+              for (let i = 0; i < 9; i++) {
+                b.strokeStyle = `rgba(150,128,98,${a * (0.5 + rr() * 0.5)})`;
+                b.lineWidth = w * (0.5 + rr());
+                let x = rr() * S * 1.3,
+                  y = -20;
+                b.beginPath();
+                b.moveTo(x, y);
+                while (y < S + 20 && x > -40) {
+                  const nx = x - 30 - rr() * 80,
+                    ny = y + 40 + rr() * 80;
+                  b.quadraticCurveTo(x + (rr() - 0.5) * 60, (y + ny) / 2, nx, ny);
+                  x = nx;
+                  y = ny;
+                }
+                b.stroke();
+              }
+            });
+          // keep the joints crisp over the clouds and veins
+          g.fillStyle = "rgba(170,152,122,0.9)";
+          for (const v of [0, ts]) {
+            g.fillRect(v, 0, 1.5, S);
+            g.fillRect(0, v, S, 1.5);
+          }
+        },
+        13,
+      );
       const texKitchen = tileTex(2, 4, 30, 6, 72, 4, "#9c958c", false, 7);
       const texBath = tileTex(2, 4, 34, 20, 80, 3, "#b3a690", true, 9); // warm large-format stone
       const texTerr = tileTex(4, 4, 17, 46, 47, 8, "#7d4a33", false, 11);
@@ -986,6 +1038,7 @@
           map: texMarble,
           roughness: 0.3,
         }),
+        beige: new THREE.MeshStandardMaterial({ map: texBeigeMarble, roughness: 0.22 }), // Bedroom 1; the same in every theme
         kitchen: new THREE.MeshStandardMaterial({
           map: texKitchen,
           roughness: 0.45,
@@ -1461,7 +1514,7 @@
       const ROOMS = [
         {
           n: "Bedroom 1 (rear left)",
-          f: "marble",
+          f: "beige",
           r: [
             [0, 0, 13.25, 17.75],
             [0, 17.75, 6.5, 19.5],
@@ -1605,6 +1658,7 @@
       const MAPCOL = {
         wood: "#e6cfa8",
         marble: "#f2eee5",
+        beige: "#e6d9c2",
         kitchen: "#ddd8cf",
         bath: "#d3e2ea",
         terr: "#e8c3a8",
@@ -5956,6 +6010,34 @@
             m.renderOrder = 2;
             scene.add(m);
           }
+        }
+        // Bedroom 1: heavy taupe drapes on their own track in front of the sheers, gathered at the sides
+        {
+          const DRAPE = L.taupeFab.clone();
+          DRAPE.side = THREE.DoubleSide;
+          SOFT_MATS.add(DRAPE);
+          const z = 0.6;
+          boxMesh(3.2, z - 0.05, 12.95, z + 0.05, BULK_Y - 0.1, BULK_Y, L.blackMetal);
+          for (const [a, b, seed] of [[3.25, 4.95, 3], [11.25, 12.9, 7]]) {
+            const w = b - a,
+              y1 = 0.03,
+              y2 = BULK_Y - 0.12,
+              g = new THREE.PlaneGeometry(w, y2 - y1, Math.round(w * 24), 24),
+              p = g.attributes.position,
+              folds = Math.max(3, Math.round(w / 0.4));
+            for (let i = 0; i < p.count; i++) {
+              const u = (p.getX(i) + w / 2) / w,
+                v = (p.getY(i) + (y2 - y1) / 2) / (y2 - y1); // 0 at the hem, 1 at the track
+              // deep pleats from the track; they open out a little towards the hem, which just breaks on the floor
+              p.setZ(i, Math.sin(u * Math.PI * 2 * folds + seed) * (0.14 + (1 - v) * 0.05) + Math.sin(u * 17.3 + seed) * 0.02);
+            }
+            g.computeVertexNormals();
+            const m = new THREE.Mesh(g, DRAPE);
+            m.position.set(a + w / 2, (y1 + y2) / 2, z);
+            m.castShadow = m.receiveShadow = true;
+            scene.add(m);
+          }
+          colliders.push({ x1: 3.2, z1: 0, x2: 5.0, z2: 0.8, y1: 0, y2: BULK_Y }, { x1: 11.2, z1: 0, x2: 12.95, z2: 0.8, y1: 0, y2: BULK_Y });
         }
       }
 
