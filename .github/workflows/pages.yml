@@ -41,7 +41,8 @@ jobs:
 
       # Load the built site in headless Chromium before publishing it: any page or console error,
       # missing file, stale bake or asset that does not load stops the deploy (folioi.in keeps
-      # the last good version). Screenshots of both passes are kept with the run.
+      # the last good version). Screenshots of both passes are kept with a failed run (only then,
+      # so a passing run carries just the github-pages artifact for the deploy step to find).
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -52,7 +53,7 @@ jobs:
           npx playwright install --with-deps chromium
           node smoke.mjs ../../../_site
       - name: Keep smoke-test screenshots
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: smoke-screenshots
