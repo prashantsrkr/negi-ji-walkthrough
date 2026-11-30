@@ -4487,6 +4487,7 @@
       art(0, 43.3, "E", 2.6, 3.4, 5.2, 51, PAL.warm); // stair hall
 
       // ---- Living area ----
+      const BULK_Y_LIVING = 9.3; // underside of the living room's ceiling bulkhead (BULK_Y)
       luxSofa([0.3, 55.8, 3.6, 67.3], "E", L.velvetGreen, {
         arms: "R",
         pillows: 3,
@@ -4500,30 +4501,170 @@
       });
       loungeChair(5.4, 55.5, "S", 2.6, L.boucle);
       loungeChair(8.6, 55.5, "S", 2.6, L.boucle);
-      registerReplace(coffeeRound(7.4, 60.2, 1.55, 1.3), "coffee_table_round_01", 2.8);
-      coffeeRound(9.55, 62.0, 0.75, 1.0, L.nero);
+      /* TV wall (after the reference): a raw split-stone slab, warm wood panels with irregular
+         grooves and the TV, a long floating oak console, open oak shelves on slim black rods; in front
+         a two-piece rounded oak coffee table on blocks and a smoky glass side table. */
       {
-        const g = grp(7.0, 59.9);
-        lcyl(g, 0.3, 0.2, 0.55, 0, 1.58, 0, L.ceramicDark, 18);
-        for (let i = 0; i < 2; i++)
-          lbox(
-            g,
-            0.8,
-            0.08,
-            0.6,
-            0.7,
-            1.34 + i * 0.09,
-            0.3,
-            i ? L.throwOat : L.throwNavy,
-          );
+        const WX = 17, // the wall; the wall faces -X (towards the sofa)
+          TOPY = BULK_Y_LIVING, // under the ceiling bulkhead
+          OAK = new THREE.MeshStandardMaterial({ map: grainTex(32, 30, 64, 71), roughness: 0.55 }),
+          PANEL = new THREE.MeshStandardMaterial({ map: grainTex(30, 24, 46, 72), roughness: 0.6 }),
+          SCREEN = std(0x070707, 0.08),
+          g = grp(0, 0);
+        localReflect(SCREEN, 12, 60);
+        // wood panels behind the TV and the shelves, with irregular grooves
+        uvBox(WX - 0.08, 56.8, WX, 66.6, 0, TOPY, PANEL);
+        for (const z of [58.15, 59.35, 61.05, 62.3, 63.7]) boxMesh(WX - 0.085, z - 0.015, WX - 0.08, z + 0.015, 0, TOPY, std(0x2b2118, 0.8));
+        // raw split-stone slab: a displaced surface (real relief that catches the light)
+        {
+          const w = 2.9,
+            h = TOPY,
+            geo = new THREE.PlaneGeometry(w, h, Math.round(70 * SOFT_LOD), Math.round(220 * SOFT_LOD)),
+            p = geo.attributes.position,
+            col = new Float32Array(p.count * 3);
+          const hash = (x, y) => {
+            const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+            return s - Math.floor(s);
+          };
+          const vnoise = (x, y) => {
+            const xi = Math.floor(x),
+              yi = Math.floor(y),
+              xf = x - xi,
+              yf = y - yi,
+              u = xf * xf * (3 - 2 * xf),
+              v = yf * yf * (3 - 2 * yf);
+            const a = hash(xi, yi),
+              b = hash(xi + 1, yi),
+              c = hash(xi, yi + 1),
+              d = hash(xi + 1, yi + 1);
+            return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+          };
+          for (let i = 0; i < p.count; i++) {
+            const x = p.getX(i),
+              y = p.getY(i);
+            let n = 0,
+              amp = 1,
+              f = 0.9,
+              norm = 0;
+            for (let o = 0; o < 5; o++) {
+              n += amp * Math.pow(1 - Math.abs(vnoise(x * f + 3.1 * o, y * f * 0.8 - 1.7 * o) * 2 - 1), 2.5); // ridged: sharp, chiselled crests
+              norm += amp;
+              amp *= 0.58;
+              f *= 2.1;
+            }
+            n /= norm;
+            const edge = Math.min(1, (w / 2 - Math.abs(x)) / 0.15, (h / 2 - Math.abs(y)) / 0.15);
+            p.setZ(i, (0.03 + n * 0.16) * Math.max(0, edge));
+            col[i * 3] = n; // keep the height for the shading below
+          }
+          geo.computeVertexNormals();
+          // the room's light is soft and baked, so the relief would read flat: shade each facet as if lit
+          // by a raking light from the upper left (as in the reference), and darken the crevices
+          const nr = geo.attributes.normal,
+            Ld = new THREE.Vector3(-0.55, 0.65, 0.5).normalize(),
+            nv = new THREE.Vector3();
+          for (let i = 0; i < p.count; i++) {
+            nv.fromBufferAttribute(nr, i);
+            const rake = Math.max(0, nv.dot(Ld)),
+              hgt = col[i * 3],
+              shade = (0.3 + 0.95 * rake) * (0.62 + 0.6 * hgt) + (hash(p.getX(i) * 9, p.getY(i) * 9) - 0.5) * 0.05;
+            col[i * 3] = shade;
+            col[i * 3 + 1] = shade * 0.96;
+            col[i * 3 + 2] = shade * 0.9;
+          }
+          geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+          geo.rotateY(-Math.PI / 2);
+          const stoneMat = new THREE.MeshStandardMaterial({ color: 0x9a8d7c, roughness: 0.92, vertexColors: true }); // warm taupe (lit live, so darker than the baked look)
+          stoneMat.userData.noAO = true; // its crevices are already shaded; screen-space AO read the relief as big hollows
+          stoneMat.userData.noBake = true; // the 1 ft light grid, sampled this close to the wall, left dark blotches
+          const stone = new THREE.Mesh(geo, stoneMat);
+          stone.position.set(WX - 0.02, h / 2, 53.9 + w / 2);
+          stone.castShadow = stone.receiveShadow = true;
+          scene.add(stone);
+          for (const z of [53.9, 56.8]) boxMesh(WX - 0.12, z - 0.02, WX, z + 0.02, 0, h, std(0xb3a796, 0.9)); // its edges
+        }
+        // the TV and a soundbar
+        boxMesh(WX - 0.16, 57.85, WX - 0.1, 62.55, 3.7, 6.35, std(0x111111, 0.4));
+        boxMesh(WX - 0.165, 57.9, WX - 0.16, 62.5, 3.75, 6.3, SCREEN);
+        // long floating oak console with drawer seams
+        const c1 = 54.3,
+          c2 = 63.55,
+          cx0 = WX - 1.35;
+        uvBox(cx0, c1, WX, c2, 1.0, 1.6, OAK);
+        for (let i = 1; i < 4; i++) boxMesh(cx0 - 0.005, c1 + ((c2 - c1) * i) / 4 - 0.01, cx0, c1 + ((c2 - c1) * i) / 4 + 0.01, 1.03, 1.57, std(0x6e5a44, 0.8));
+        colliders.push({ x1: cx0, z1: c1, x2: WX, z2: c2, y1: 0, y2: 1.6 });
+        boxMesh(WX - 0.75, 59.0, WX - 0.4, 61.4, 1.6, 1.76, std(0x161616, 0.5)); // soundbar
+        // console decor: a small mushroom lamp, books and a looped sculpture
+        lathe(g, [[0, 0], [0.12, 0], [0.12, 0.03], [0.03, 0.06], [0.03, 0.55], [0, 0.55]], WX - 0.6, 1.6, 55.0, std(0x6b5a48, 0.6), 18);
+        lathe(g, [[0, 0], [0.32, 0], [0.2, 0.22], [0.04, 0.28], [0, 0.28]], WX - 0.6, 2.13, 55.0, std(0xd9cdbb, 0.85), 24);
+        for (let i = 0; i < 2; i++) lbox(g, 0.75, 0.08, 0.55, WX - 0.6, 1.64 + i * 0.08, 56.0, [L.oatFab, L.charcoalFab][i]);
+        for (const dz of [-0.12, 0.12]) {
+          const t = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.035, 10, 24), std(0xe8e2d8, 0.4));
+          t.position.set(WX - 0.6, 1.92, 56.0 + dz);
+          t.rotation.y = Math.PI / 2;
+          g.add(t);
+        }
+        // open oak shelves on slim black rods
+        const s1 = 63.75,
+          s2 = 66.55;
+        for (const [x, z] of [[WX - 1.08, s1 + 0.04], [WX - 1.08, s2 - 0.04], [WX - 0.06, s1 + 0.04], [WX - 0.06, s2 - 0.04]]) lcyl(g, 0.025, 0.025, TOPY, x, TOPY / 2, z, L.blackMetal, 8);
+        const shelfY = [1.6, 2.95, 4.35, 5.75, 7.15, 8.55];
+        for (const y of shelfY) uvBox(WX - 1.1, s1, WX - 0.08, s2, y - 0.07, y, OAK);
+        colliders.push({ x1: WX - 1.1, z1: s1, x2: WX, z2: s2, y1: 0, y2: TOPY });
+        const bookCols = [L.oatFab, L.linenFab, L.charcoalFab, L.leather, L.throwOat];
+        for (let i = 0; i < 6; i++) lbox(g, 0.62, 0.78 + (i % 3) * 0.06, 0.1, WX - 0.6, 2.95 + 0.4 + (i % 3) * 0.03, s1 + 0.4 + i * 0.12, bookCols[i % 5]); // upright books
+        for (let i = 0; i < 3; i++) lbox(g, 0.7, 0.09, 0.85, WX - 0.6, 5.75 + 0.05 + i * 0.09, s1 + 0.7, bookCols[(i + 2) % 5]); // a stack
+        lathe(g, [[0, 0], [0.15, 0], [0.15, 0.32], [0.12, 0.36], [0, 0.36]], WX - 0.6, 5.75, s2 - 0.6, std(0x2e2a26, 0.5), 20); // clock body
+        lbox(g, 0.5, 0.25, 0.4, WX - 0.6, 4.35 + 0.125, s1 + 1.9, std(0xe6ded2, 0.5)); // box
+        lathe(g, [[0, 0], [0.09, 0], [0.13, 0.25], [0.06, 0.48], [0.08, 0.55], [0, 0.55]], WX - 0.6, 7.15, s1 + 0.9, L.ceramic, 18);
+        lathe(g, [[0, 0], [0.14, 0], [0.2, 0.12], [0.18, 0.12], [0.12, 0.02], [0, 0.02]], WX - 0.6, 8.55, s1 + 1.5, std(0x6b5a48, 0.5), 20);
+        // two-piece rounded oak coffee table on blocks
+        const tx = 7.4,
+          tz = 60.2,
+          tw = 2.5, // across (x)
+          hl = 2.3, // each half's length (z)
+          ty = 1.15,
+          rr = 0.75;
+        for (const s of [-1, 1]) {
+          const sh = new THREE.Shape(),
+            x0 = -tw / 2,
+            x1 = tw / 2,
+            z0 = 0.03, // half the split
+            z1 = hl;
+          // rounded on the outer end only (a pebble when the two halves meet)
+          sh.moveTo(x0, z0);
+          sh.lineTo(x1, z0);
+          sh.lineTo(x1, z1 - rr);
+          sh.absarc(x1 - rr, z1 - rr, rr, 0, Math.PI / 2, false);
+          sh.lineTo(x0 + rr, z1);
+          sh.absarc(x0 + rr, z1 - rr, rr, Math.PI / 2, Math.PI, false);
+          sh.lineTo(x0, z0);
+          const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.18, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 3, curveSegments: 20 });
+          geo.rotateX(Math.PI / 2); // shape (x, y) -> world (x, z); extrusion downwards
+          const top = new THREE.Mesh(geo, OAK);
+          top.scale.z = s;
+          top.position.set(tx, ty, tz);
+          top.castShadow = top.receiveShadow = true;
+          scene.add(top);
+          ubox(g, 1.5, ty - 0.2, 1.1, tx, (ty - 0.2) / 2, tz + s * (hl / 2 + 0.1), OAK); // block
+        }
+        colliders.push({ x1: tx - tw / 2, z1: tz - hl, x2: tx + tw / 2, z2: tz + hl, y1: 0, y2: ty });
+        // glass vase with bare branches, books and a small dish on the table
+        lathe(g, [[0, 0], [0.22, 0], [0.24, 0.1], [0.2, 0.5], [0.22, 0.62], [0, 0.55]], tx + 0.1, ty, tz - 0.6, GLOBE_GLASS, 24);
+        for (let i = 0; i < 5; i++) {
+          const a = i * 1.3;
+          tube(g, [[tx + 0.1, ty + 0.3, tz - 0.6], [tx + 0.1 + Math.cos(a) * 0.25, ty + 1.2, tz - 0.6 + Math.sin(a) * 0.2], [tx + 0.1 + Math.cos(a) * 0.55, ty + 1.7 + (i % 2) * 0.3, tz - 0.6 + Math.sin(a) * 0.45]], 0.012, L.trunk, 8);
+        }
+        for (let i = 0; i < 2; i++) lbox(g, 0.85, 0.09, 1.1, tx + 0.1, ty + 0.045 + i * 0.09, tz - 0.6, [L.linenFab, L.oatFab][i]);
+        lathe(g, [[0, 0], [0.2, 0], [0.22, 0.03], [0.2, 0.04], [0, 0.02]], tx - 0.3, ty, tz + 1.2, L.ceramic, 24);
+        // smoky glass side table
+        const SMOKE = new THREE.MeshStandardMaterial({ color: 0x3d2f24, roughness: 0.08, transparent: true, opacity: 0.72 });
+        lathe(g, [[0, 0], [0.3, 0], [0.32, 0.05], [0.18, 0.12], [0.16, 0.82], [0.22, 0.9], [0.62, 0.94], [0.64, 1.0], [0, 1.0]], 9.55, 0, 62.0, SMOKE, 36);
+        colliders.push({ x1: 8.9, z1: 61.35, x2: 10.2, z2: 62.65, y1: 0, y2: 1.0 });
       }
-      mediaConsole([15.7, 57.3, 17, 62.1], "W", 1.6);
-      tv([16.85, 58.4, 17, 61]);
-      bookshelf([15.8, 54.4, 17, 56.9], "W", 8.2, 6);
-      bookshelf([15.8, 62.4, 17, 64.9], "W", 8.2, 6);
       floorLamp(1.0, 54.9);
       plant(0.95, 68.0, "fiddle", 1.1);
-      plant(16.2, 67.6, "palm", 1.0, 0, L.potBlack);
+      plant(16.0, 67.95, "palm", 1.0, 0, L.potBlack);
       softRug([4.2, 56.4, 12.8, 65.2], "abstract", "#e3d7c3", "#a9825a", 53);
       art(0, 61.5, "E", 4.8, 3.0, 5.6, 55, PAL.warm);
       {
@@ -7162,13 +7303,13 @@
       // decor: model, position (x, z), surface height (number, or "top" of the model placed there), yaw, scale vs real size
       const CLUTTER = [
         // living room coffee table: fruit bowl
-        { id: "wooden_bowl_01", at: [8.1, 60.8], y: "top", yaw: 0.4 },
-        { id: "food_apple_01", at: [8.0, 60.75], y: "top", lift: 0.06 },
-        { id: "food_apple_01", at: [8.25, 60.95], y: "top", lift: 0.06, yaw: 2 },
-        { id: "food_pears_asian_01", at: [8.15, 60.6], y: "top", lift: 0.05, s: 0.8 },
+        { id: "wooden_bowl_01", at: [7.0, 61.0], y: 1.18, yaw: 0.4 },
+        { id: "food_apple_01", at: [6.9, 60.95], y: 1.18, lift: 0.06 },
+        { id: "food_apple_01", at: [7.15, 61.15], y: 1.18, lift: 0.06, yaw: 2 },
+        { id: "food_pears_asian_01", at: [7.05, 60.8], y: 1.18, lift: 0.05, s: 0.8 },
         // living room and master bedroom consoles
-        { id: "ceramic_vase_03", at: [16.35, 61.6], y: "top" },
-        { id: "ceramic_vase_02", at: [16.35, 57.8], y: "top", s: 0.9 },
+        { id: "ceramic_vase_03", at: [16.4, 65.9], y: 2.95 }, // TV wall shelves
+        { id: "ceramic_vase_02", at: [16.4, 64.3], y: 7.15, s: 0.9 },
         { id: "ceramic_vase_01", at: [18.0, 65.75], y: "top" },
         { id: "ceramic_vase_04", at: [11.35, 28.15], y: 3.0 }, // crockery unit counter
         { id: "carved_wooden_plate", at: [11.4, 26.2], y: 3.0, yaw: 1 },
@@ -7680,7 +7821,7 @@ uniform float uLampLv;
         // glass, sheer curtains, alpha-cut leaves, the sky and the labels stay out of the AO's depth
         // buffer (drawn solid there, they would cast rectangular shadows)
         // (models flagged "blend" but fully opaque, like the coffee table, still count)
-        const aoSkip = (m) => (Array.isArray(m) ? m.some(aoSkip) : (m.transparent && m.opacity < 0.98) || m.alphaTest > 0 || !!m.alphaMap || m.blending !== THREE.NormalBlending);
+        const aoSkip = (m) => (Array.isArray(m) ? m.some(aoSkip) : (m.transparent && m.opacity < 0.98) || m.alphaTest > 0 || !!m.alphaMap || m.blending !== THREE.NormalBlending || !!m.userData.noAO);
         const hideForAO = GTAO.overrideVisibility.bind(GTAO);
         GTAO.overrideVisibility = () => {
           hideForAO(); // records every object's visibility, restored after the depth pass
