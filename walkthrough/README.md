@@ -55,6 +55,7 @@ with `Cache-Control: no-cache` and everything else with a long lifetime, for exa
 | Live sun | everything | real-time shadows through the windows, follows the time slider |
 | Environment lighting | glossy surfaces | reflection map rendered from the sky, refreshed with the time of day, dimmed deep indoors |
 | AgX tone mapping + auto exposure | whole image | exposure adapts between indoors and outdoors |
+| Contact shadows (GTAO) | desktop only | ground-truth ambient occlusion over about 1 ft: the creases where things meet (furniture on rugs, cushions against arms, books on shelves, objects on counters) that the baked light is too coarse to resolve. Glass, sheer curtains and cut-out leaves are left out of it. |
 | Bloom | desktop only | soft glow around lamps and the sun |
 | Photo textures | desktop only | real wood, marble, travertine, terrazzo, stone and terracotta per theme; the generated finishes are the fallback and the phone version |
 | Surface relief | desktop only | real plaster relief on walls, ceilings and render; linen weave on upholstery; leather grain |

@@ -679,6 +679,7 @@
       import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
       import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
       import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+      import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
       import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
       import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
       import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
@@ -6791,13 +6792,35 @@ uniform float uLampLv;
         renderer.toneMappingExposure = baseExposure * AGX_GAIN * autoExp;
       }
 
-      /* ---------- bloom (desktop): soft glow around lamps, the sun and bright highlights ---------- */
-      let composer = null;
+      /* ---------- contact shadows and bloom (desktop) ----------
+         Contact shadows: ground-truth ambient occlusion (GTAO) over a small radius darkens the creases
+         where things meet (feet on rugs, cushions against arms, books on shelves, objects on counters)
+         that the baked light, at its 1/3 ft resolution, cannot resolve. Bloom: soft glow around lamps,
+         the sun and bright highlights. */
+      let composer = null,
+        GTAO = null;
       if (!IS_TOUCH) {
         const pr = renderer.getPixelRatio(),
           target = new THREE.WebGLRenderTarget(innerWidth * pr, innerHeight * pr, { type: THREE.HalfFloatType, samples: 4 });
         composer = new EffectComposer(renderer, target);
         composer.addPass(new RenderPass(scene, camera));
+        GTAO = new GTAOPass(scene, camera, innerWidth * pr, innerHeight * pr);
+        GTAO.blendIntensity = 0.8;
+        // world units are feet: a contact-scale radius, so the bake's larger occlusion is not doubled
+        GTAO.updateGtaoMaterial({ radius: 1.0, distanceExponent: 1.4, thickness: 1.2, scale: 2.2, samples: 16, distanceFallOff: 0.7, screenSpaceRadius: false });
+        GTAO.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 16 });
+        // glass, sheer curtains, alpha-cut leaves, the sky and the labels stay out of the AO's depth
+        // buffer (drawn solid there, they would cast rectangular shadows)
+        // (models flagged "blend" but fully opaque, like the coffee table, still count)
+        const aoSkip = (m) => (Array.isArray(m) ? m.some(aoSkip) : (m.transparent && m.opacity < 0.98) || m.alphaTest > 0 || !!m.alphaMap || m.blending !== THREE.NormalBlending);
+        const hideForAO = GTAO.overrideVisibility.bind(GTAO);
+        GTAO.overrideVisibility = () => {
+          hideForAO(); // records every object's visibility, restored after the depth pass
+          scene.traverse((o) => {
+            if (o === sky || o === labelGroup || o.isSprite || (o.isMesh && aoSkip(o.material))) o.visible = false;
+          });
+        };
+        composer.addPass(GTAO);
         composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.32, 0.55, 1.0));
         composer.addPass(new OutputPass());
         // AgX "punchy": AgX keeps highlights natural but runs flat; a light saturation + contrast lift

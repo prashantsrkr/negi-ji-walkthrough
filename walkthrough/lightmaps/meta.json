@@ -12,7 +12,7 @@
     "encoding": "sqrt, 8-bit; plane 0 = sky + rooms 0-2, then 4 rooms per plane"
   },
   "skyMax": 1.25,
-  "lampMax": 6.023946762084961,
+  "lampMax": 6.05581521987915,
   "rooms": [
     "stair",
     "lobby",
@@ -49,5 +49,5 @@
     "lamp": 8,
     "probe": 48
   },
-  "bakedAt": "2026-11-30T03:26:08.713Z"
+  "bakedAt": "2026-11-30T06:38:48.459Z"
 }
