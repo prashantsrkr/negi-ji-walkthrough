@@ -1,0 +1,14 @@
+{
+  "name": "walkthrough-model-fetch",
+  "private": true,
+  "type": "module",
+  "description": "Downloads the walkthrough's CC0 models from Poly Haven into ../../models as compressed GLB (meshopt geometry, WebP textures).",
+  "scripts": { "fetch": "node fetch.mjs" },
+  "dependencies": {
+    "@gltf-transform/core": "4.1.1",
+    "@gltf-transform/extensions": "4.1.1",
+    "@gltf-transform/functions": "4.1.1",
+    "meshoptimizer": "0.22.0",
+    "sharp": "0.33.5"
+  }
+}

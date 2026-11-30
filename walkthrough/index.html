@@ -642,6 +642,8 @@
       import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
       import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
       import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
+      import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+      import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
       // The sky reflection map (see "ENVIRONMENT LIGHTING") is used for reflections only. Ambient
       // light comes from the hemisphere light outdoors and from the baked lighting indoors, so the
@@ -1712,6 +1714,34 @@
    Layout follows the plan; doorway approaches and door swings are kept clear.
    ===================================================================== */
       const FURN_START = colliders.length;
+      // Real CC0 models (desktop) replace some generated pieces once they load (see "MODELS").
+      // A replaceable piece records its footprint here and stays as built until its model arrives.
+      const DESKTOP_MODELS =
+        !matchMedia("(hover: none) and (pointer: coarse)").matches && !/[?&]bake\b/.test(location.search);
+      const REPLACE = [];
+      function registerReplace(g, id, fit, dx = 0, dz = 0) {
+        if (!DESKTOP_MODELS || !g) return g;
+        const pos = g.position.clone(),
+          ry = g.rotation.y;
+        g.position.set(0, 0, 0);
+        g.rotation.y = 0;
+        g.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(g); // footprint in the piece's own frame (front = +Z)
+        g.position.copy(pos);
+        g.rotation.y = ry;
+        g.updateMatrixWorld(true);
+        g.userData.replace = true;
+        REPLACE.push({ g, id, fit, box, dx, dz });
+        return g;
+      }
+      const PLANT_MODEL = {
+        fiddle: "potted_plant_01",
+        olive: "potted_plant_01",
+        palm: "potted_plant_02",
+        monstera: "potted_plant_02",
+        snake: "potted_plant_04",
+        small: "potted_plant_04",
+      };
       EDGE_R = 0.05; // furniture from here on gets rounded edges
 
       /* ---------- luxury finishes (procedural) ---------- */
@@ -1860,6 +1890,7 @@
       for (const k of ["velvetGreen", "velvetBlue", "velvetRust", "boucle", "linenFab", "oatFab", "charcoalFab", "leather", "outdoorFab", "duvetOat", "duvetSage", "duvetSlate", "throwRust", "throwOat", "throwNavy"])
         SOFT_MATS.add(L[k]);
       SOFT_MATS.add(F.linen);
+      L.mirror = F.mirror; // vanity and round mirrors asked for L.mirror, which did not exist (they rendered flat white)
       L.ceramicIn = L.ceramic.clone();
       L.ceramicIn.side = THREE.DoubleSide;
 
@@ -2078,6 +2109,7 @@
             y1: y0,
             y2: y0 + ph + 1,
           });
+        registerReplace(g, PLANT_MODEL[kind] || "potted_plant_02", "height");
       }
 
       /* ---------- lighting fixtures (emissive) ---------- */
@@ -2362,6 +2394,7 @@
           y1: 0,
           y2: 2.8,
         });
+        return g;
       }
       function diningChair(cx, cz, facing, mat = L.linenFab, collide = true) {
         const g = grp(cx, cz, FACE[facing]);
@@ -2438,6 +2471,7 @@
           y1: 0,
           y2: h,
         });
+        return g;
       }
 
       /* ---------- storage ---------- */
@@ -2585,6 +2619,7 @@
         lbox(g, 0.9, 0.12, 0.65, w / 2 - 0.8, h + 0.16, 0, L.throwNavy);
         lbox(g, 0.8, 0.12, 0.6, w / 2 - 0.8, h + 0.28, 0, L.throwOat);
         colliders.push(rc(r, 0, h + 0.1));
+        registerReplace(g, "modern_wooden_cabinet", "footprint");
       }
       function nightstand(r, lamp = true) {
         const [x1, z1, x2, z2] = r;
@@ -2763,7 +2798,7 @@
       bench([7.45, 6.9, 8.75, 10.8], L.velvetGreen);
       mediaConsole([11.95, 4.9, 13.25, 9.6], "W");
       tv([13.1, 5.9, 13.25, 8.6]);
-      loungeChair(9.1, 1.95, "S", 2.3, L.velvetRust);
+      registerReplace(loungeChair(9.1, 1.95, "S", 2.3, L.velvetRust), "modern_arm_chair_01", 3.0);
       floorLamp(7.35, 0.85);
       plant(0.85, 0.85, "fiddle", 1.0);
       plant(12.65, 12.85, "snake", 0.9, 0, L.potBlack);
@@ -2835,8 +2870,8 @@
       nightstand([28.6, 15.7, 30.12, 17.1]);
       mediaConsole([19.5, 8.4, 20.75, 12.9], "E");
       tv([19.5, 9.3, 19.65, 12.1]);
-      loungeChair(20.95, 5.3, "N", 2.2, L.boucle);
-      loungeChair(23.25, 5.3, "N", 2.2, L.boucle);
+      registerReplace(loungeChair(20.95, 5.3, "N", 2.2, L.boucle), "modern_arm_chair_01", 2.9, -0.3);
+      registerReplace(loungeChair(23.25, 5.3, "N", 2.2, L.boucle), "modern_arm_chair_01", 2.9, 0.3);
       coffeeRound(22.1, 7.2, 0.4, 1.7, L.nero);
       plant(29.95, 4.1, "snake", 0.85, 0, L.potBlack);
       softRug([21.0, 8.0, 27.6, 16.6], "diamond", "#e6dccb", "#a08566", 35);
@@ -3081,7 +3116,7 @@
 
       // ---- Lobby lounge: library wall ----
       bookshelf([21.4, 38.6, 22.625, 47.6], "W", 8.2, 6);
-      loungeChair(19.3, 43.1, "E", 2.5, L.velvetRust);
+      registerReplace(loungeChair(19.3, 43.1, "E", 2.5, L.velvetRust), "mid_century_lounge_chair", 2.8);
       floorLamp(19.0, 40.9);
       coffeeRound(19.3, 45.2, 0.45, 1.9, L.nero);
       softRug([17.6, 39.9, 21.3, 46.4], "abstract", "#d9ccb6", "#8c6a4a", 47);
@@ -3104,7 +3139,7 @@
       });
       loungeChair(5.4, 55.5, "S", 2.6, L.boucle);
       loungeChair(8.6, 55.5, "S", 2.6, L.boucle);
-      coffeeRound(7.4, 60.2, 1.55, 1.3);
+      registerReplace(coffeeRound(7.4, 60.2, 1.55, 1.3), "coffee_table_round_01", 2.8);
       coffeeRound(9.55, 62.0, 0.75, 1.0, L.nero);
       {
         const g = grp(7.0, 59.9);
@@ -4690,7 +4725,7 @@
         const layerOf = (o) => {
           for (let p = o.parent; p; p = p.parent) {
             if (p.userData.dynamic || p === labelGroup) return null;
-            if (p === ceilGroup || p === roofGroup) return p;
+            if (p.userData.replace || p === ceilGroup || p === roofGroup) return p;
           }
           return scene;
         };
@@ -4766,7 +4801,11 @@
           mesh.castShadow = b.o.castShadow;
           mesh.receiveShadow = b.o.receiveShadow;
           mesh.matrixAutoUpdate = false;
-          b.layer.add(mesh);
+          if (b.layer.userData.replace) {
+            // a replaceable piece: its merged parts live in an untransformed proxy, hidden with it
+            if (!b.layer.userData.proxy) scene.add((b.layer.userData.proxy = new THREE.Group()));
+            b.layer.userData.proxy.add(mesh);
+          } else b.layer.add(mesh);
           merged += b.list.length;
         }
         return merged;
@@ -4897,6 +4936,14 @@
           g.setAttribute("lmUv", new THREE.BufferAttribute(lm, 2));
         }
       }
+
+      const MIRRORS = [];
+      scene.traverse((o) => {
+        if (!o.isMesh || o.material !== L.mirror) return;
+        o.material = new THREE.MeshStandardMaterial({ color: 0xf2f5f6, metalness: 1, roughness: 0.035 });
+        o.material.userData.noBake = true; // reflects its own probe of the room; no baked dimming
+        MIRRORS.push(o);
+      });
 
       batchStatic();
 
@@ -5148,6 +5195,7 @@
         }
         for (const k in ROOM_LIGHTS) ROOM_LIGHTS[k].pl.color.setHex(S ? S.light : LIGHT_COL);
         lightMul = S ? S.mul : 1;
+        mirrorsDirty = true;
         for (const b of document.querySelectorAll("[data-style]"))
           b.setAttribute("aria-pressed", String(b.dataset.style === key));
         if (quiet) return;
@@ -5239,6 +5287,7 @@
           for (const m of SOFT_MATS) if (m !== L.leather) relief(m, "linen", 6, 0.45);
           relief(L.leather, "leather", 3, 0.7, true);
           applyStyle(styleKey, true);
+          mirrorsDirty = true;
         } catch (e) {
           console.info("Photo textures not loaded, using generated finishes:", e.message || e);
         }
@@ -5248,6 +5297,167 @@
           b.blur();
           applyStyle(b.dataset.style);
         });
+
+      /* =====================================================================
+   MODELS (desktop): real CC0 furniture, plants and decor from Poly Haven
+   (models/, see models/CREDITS.md; tools/models fetches them). Pieces
+   registered with registerReplace() swap their generated version for the
+   model once it loads; CLUTTER adds decor that has no generated version.
+   Phones, and the light bake, keep the generated furniture.
+   ===================================================================== */
+      const FT_PER_M = 3.2808;
+      // yaw that turns each model's front towards +Z (the generated pieces' front)
+      const MODEL_YAW = { mid_century_lounge_chair: Math.PI, modern_arm_chair_01: Math.PI };
+      // decor: model, position (x, z), surface height (number, or "top" of the model placed there), yaw, scale vs real size
+      const CLUTTER = [
+        // living room coffee table: fruit bowl
+        { id: "wooden_bowl_01", at: [8.1, 60.8], y: "top", yaw: 0.4 },
+        { id: "food_apple_01", at: [8.0, 60.75], y: "top", lift: 0.06 },
+        { id: "food_apple_01", at: [8.25, 60.95], y: "top", lift: 0.06, yaw: 2 },
+        { id: "food_pears_asian_01", at: [8.15, 60.6], y: "top", lift: 0.05, s: 0.8 },
+        // living room and master bedroom consoles
+        { id: "ceramic_vase_03", at: [16.35, 61.6], y: "top" },
+        { id: "ceramic_vase_02", at: [16.35, 57.8], y: "top", s: 0.9 },
+        { id: "ceramic_vase_01", at: [18.0, 65.75], y: "top" },
+        { id: "ceramic_vase_04", at: [11.25, 24.6], y: "top" },
+        { id: "carved_wooden_plate", at: [11.25, 26.6], y: "top", yaw: 1 },
+        // dining table
+        { id: "ceramic_vase_01", at: [15.95, 36.55], y: 2.6, s: 0.9 },
+        { id: "ceramic_vase_03", at: [15.6, 36.85], y: 2.6, s: 0.85 },
+        // kitchen counters
+        { id: "tea_set_01", at: [29.45, 32.3], y: 2.9, yaw: Math.PI / 2, s: 0.8 },
+        { id: "wooden_bowl_02", at: [26.4, 24.75], y: 2.9 },
+        { id: "lemon", at: [26.35, 24.72], y: 2.9, lift: 0.05 },
+        { id: "lemon", at: [26.5, 24.8], y: 2.9, lift: 0.05, yaw: 1.5 },
+        { id: "ceramic_vase_02", at: [27.1, 24.2], y: 2.9, s: 0.8 },
+        // entry console: a row of books between the lamp and the vase
+        { id: "book_encyclopedia_set_01", at: [10.98, 20.95], y: 2.75, yaw: Math.PI / 2, s: 0.7 },
+        // pooja: brass vases
+        { id: "brass_vase_01", at: [15.2, 3.85], y: 2.62, s: 0.6 },
+        { id: "brass_vase_02", at: [17.55, 3.85], y: 2.62, s: 0.6 },
+        // bedside: clock, picture frame, vase
+        { id: "alarm_clock_01", at: [1.5, 5.0], y: 2.08, yaw: Math.PI / 2 },
+        { id: "standing_picture_frame_01", at: [29.55, 61.35], y: 2.08, yaw: -Math.PI / 2 },
+        { id: "ceramic_vase_04", at: [29.2, 62.0], y: 2.08, s: 0.9 },
+        // pillows on Bedroom 2's bed, a basket by the living room sofa
+        { id: "throw_pillows_01", at: [27.4, 12.15], y: 1.95, yaw: -Math.PI / 2 },
+        { id: "wicker_basket_02", at: [7.8, 66.7], y: 0, yaw: 0.3 },
+      ];
+      let mirrorsDirty = false,
+        mirrorsAt = -1e9;
+      function prepModel(root) {
+        root.traverse((o) => {
+          if (!o.isMesh) return;
+          o.castShadow = o.receiveShadow = true;
+          for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+            for (const k of ["map", "normalMap", "roughnessMap", "metalnessMap", "aoMap"]) if (m[k]) m[k].anisotropy = maxAniso;
+            if (bakeOn) bakeMaterial(m);
+          }
+        });
+      }
+      function modelInstance(src, s, yaw) {
+        const m = src.clone(true);
+        m.scale.setScalar(s);
+        m.rotation.y = yaw;
+        const holder = new THREE.Group();
+        holder.add(m);
+        holder.updateMatrixWorld(true);
+        const b = new THREE.Box3().setFromObject(m);
+        return { holder, m, b };
+      }
+      async function loadModels() {
+        if (!DESKTOP_MODELS) return;
+        try {
+          const res = await fetch("models/models.json", { cache: "no-cache" });
+          if (!res.ok) throw new Error(`models.json ${res.status}`);
+          const man = await res.json(),
+            loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),
+            ids = [...new Set([...REPLACE.map((r) => r.id), ...CLUTTER.map((c) => c.id)])],
+            src = {};
+          await Promise.all(
+            ids.map(async (id) => {
+              const gltf = await loader.loadAsync("models/" + man.models[id].file);
+              prepModel(gltf.scene);
+              src[id] = gltf.scene;
+            }),
+          );
+          const placed = [],
+            size = new THREE.Vector3(),
+            c = new THREE.Vector3();
+          // generated pieces -> models, fitted to the piece's footprint or height
+          for (const r of REPLACE) {
+            const yaw = MODEL_YAW[r.id] || 0,
+              probe = modelInstance(src[r.id], 1, yaw).b.getSize(size).clone(),
+              target = r.box.getSize(new THREE.Vector3());
+            const s =
+              typeof r.fit === "number"
+                ? r.fit
+                : r.fit === "height"
+                  ? target.y / probe.y
+                  : Math.min(target.x / probe.x, target.z / probe.z);
+            const { holder, m, b } = modelInstance(src[r.id], s, yaw);
+            r.box.getCenter(c);
+            m.position.set(c.x - (b.min.x + b.max.x) / 2, r.box.min.y - b.min.y, c.z - (b.min.z + b.max.z) / 2);
+            holder.position.copy(r.g.position).add(new THREE.Vector3(r.dx, 0, r.dz));
+            holder.rotation.y = r.g.rotation.y;
+            scene.add(holder);
+            r.g.visible = false;
+            if (r.g.userData.proxy) r.g.userData.proxy.visible = false;
+            holder.updateMatrixWorld(true);
+            placed.push(new THREE.Box3().setFromObject(holder));
+          }
+          // decor
+          for (const d of CLUTTER) {
+            const { holder, m, b } = modelInstance(src[d.id], (d.s || 1) * FT_PER_M, d.yaw || 0);
+            let y = d.y;
+            if (y === "top") {
+              const under = placed.find((p) => d.at[0] > p.min.x && d.at[0] < p.max.x && d.at[1] > p.min.z && d.at[1] < p.max.z);
+              y = under ? under.max.y : 0;
+            }
+            m.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
+            holder.position.set(d.at[0], y + (d.lift || 0), d.at[1]);
+            d.placedY = y;
+            scene.add(holder);
+          }
+          shadowDirty = true;
+          mirrorsDirty = true;
+        } catch (e) {
+          console.info("Models not loaded, keeping the generated furniture:", e.message || e);
+        }
+      }
+
+      /* ---------- mirrors: a reflection probe of the room in front of each one ---------- */
+      function refreshMirrors() {
+        mirrorsDirty = false;
+        mirrorsAt = performance.now();
+        if (IS_TOUCH) return;
+        const labels = labelGroup.visible;
+        labelGroup.visible = false;
+        for (const o of MIRRORS) {
+          if (!o.userData.probe) {
+            const box = new THREE.Box3().setFromObject(o),
+              sz = box.getSize(new THREE.Vector3()),
+              ctr = box.getCenter(new THREE.Vector3()),
+              k = sz.x < sz.z ? (sz.x < sz.y ? 0 : 1) : sz.z < sz.y ? 2 : 1; // the mirror's thin axis
+            // the probe sits 1.5 ft in front of the glass, on the open (room) side
+            const front = [1, -1]
+              .map((sg) => ctr.clone().setComponent(k, ctr.getComponent(k) + sg * 1.5))
+              .find((p) => !wallRects.some((r) => p.x > r[0] && p.x < r[2] && p.z > r[1] && p.z < r[3])) || ctr;
+            const rt = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType });
+            const cam = new THREE.CubeCamera(0.2, 300, rt);
+            cam.position.copy(front);
+            scene.add(cam);
+            o.material.envMap = rt.texture;
+            o.material.needsUpdate = true;
+            o.userData.probe = cam;
+          }
+          if (o.userData.probe.position.distanceTo(camera.position) > 45) continue; // only mirrors near the viewer
+          o.visible = false;
+          o.userData.probe.update(renderer, scene);
+          o.visible = true;
+        }
+        labelGroup.visible = labels;
+      }
 
       /* =====================================================================
    REALISTIC LIGHTING
@@ -5393,7 +5603,7 @@ uniform float uVolStep;
 uniform float uLampLv;
 #endif`;
       function bakeMaterial(m) {
-        if (!m || !m.isMeshStandardMaterial || m.userData.outdoor || m.userData.baked) return;
+        if (!m || !m.isMeshStandardMaterial || m.userData.outdoor || m.userData.baked || m.userData.noBake) return;
         const receiver = BAKE_RECEIVERS.has(m),
           prev = m.onBeforeCompile;
         m.userData.baked = true;
@@ -5451,6 +5661,7 @@ uniform float uLampLv;
             if (o.isMesh && !Array.isArray(o.material)) bakeMaterial(o.material);
           });
           bakeOn = true;
+          mirrorsDirty = true;
           if (CONTACT_MAT) CONTACT_MAT.opacity = 0.22; // the bake already darkens floors under furniture
           todDirty = true;
         } catch (e) {
@@ -5493,6 +5704,7 @@ uniform float uLampLv;
         scene.environment = rt.texture;
         envAt = now;
         envElev = sunElev;
+        mirrorsDirty = true;
       }
 
       /* ---------- exposure: AgX, plus the eye adapting between indoors and outdoors ---------- */
@@ -5622,6 +5834,7 @@ void main() {
           if (next) {
             next.on = lightsWanted;
             seqTimer = 0.2;
+            mirrorsDirty = true;
           }
         }
         for (const k in ROOM_LIGHTS) ROOM_LIGHTS[k].sum = 0;
@@ -6183,6 +6396,7 @@ void main() {
         dayNightFrame(dt);
         swayU.value += dt;
         exposureFrame(dt);
+        if (mirrorsDirty && performance.now() - mirrorsAt > 1000) refreshMirrors();
         if (composer) composer.render();
         else renderer.render(scene, camera);
         drawMap();
@@ -6192,6 +6406,7 @@ void main() {
       camera.position.set(P.x, EYE, P.z);
       loadBake();
       loadPhotoTextures();
+      loadModels();
       loop();
     </script>
   </body>

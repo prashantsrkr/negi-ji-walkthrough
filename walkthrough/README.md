@@ -16,8 +16,12 @@ walkthrough/
   textures/           real CC0 texture sets, 1K JPEG (made by tools/textures; ~4 MB)
     textures.json     the sets, their real-world size and maps
     CREDITS.md        source of every set (Poly Haven, ambientCG; all CC0)
+  models/             real CC0 3D models, compressed GLB (made by tools/models; ~9 MB)
+    models.json       the models and their sizes
+    CREDITS.md        source of every model (Poly Haven; all CC0)
   tools/bake/         the light-baking tool (not needed on the server)
   tools/textures/     downloads and re-encodes the texture sets (not needed on the server)
+  tools/models/       downloads and compresses the models (not needed on the server)
 ```
 
 ## Run it
@@ -30,7 +34,7 @@ npx serve walkthrough
 ```
 
 Deploy: upload the folder (without `tools/` if you like) to any static web server.
-No server configuration is needed; `.lmz` and `.bin` are fetched as plain binary files.
+No server configuration is needed; `.lmz`, `.bin` and `.glb` are fetched as plain binary files.
 
 ## What the lighting does
 
@@ -43,6 +47,31 @@ No server configuration is needed; `.lmz` and `.bin` are fetched as plain binary
 | Bloom | desktop only | soft glow around lamps and the sun |
 | Photo textures | desktop only | real wood, marble, travertine, terrazzo, stone and terracotta per theme; the generated finishes are the fallback and the phone version |
 | Surface relief | desktop only | real plaster relief on walls, ceilings and render; linen weave on upholstery; leather grain |
+
+## Real models, plants and lived-in details (desktop)
+
+On desktop the page swaps the drawn placeholders for real scanned models once they have loaded
+(the drawn versions show until then, and stay on phones to keep them light):
+
+| What | Model |
+|---|---|
+| Media consoles and the dining sideboard | Modern Wooden Cabinet (slatted walnut) |
+| Library lounge chair | Mid Century Lounge Chair |
+| Bedroom armchairs | Modern Arm Chair 01 |
+| Living room coffee table | Coffee Table Round 01 |
+| Every plant | Potted Plant 01, 02, 04 (matched to the plant's size and kind) |
+
+Lived-in details are added on top: a fruit bowl with apples and pears, vases on the consoles,
+sideboard and dining table, a carved plate, a tea set and a bowl of lemons in the kitchen, books
+on the entry console, brass vases in the pooja, a clock, a photo frame and vases on the
+nightstands, throw pillows on the Bedroom 2 bed and a wicker basket in the living room.
+
+Mirrors (entry, vanities) now reflect the room: each has a small reflection probe that is
+refreshed when the lighting, time of day, theme or models change, and only for mirrors near the
+camera.
+
+Models are lit by the same baked light grid as the furniture, so no re-bake is needed when they
+change. Placement is the `REPLACE` calls and the `CLUTTER` list in `index.html` (MODELS section).
 
 ## Architectural details
 
@@ -80,3 +109,16 @@ npm run fetch
 ```
 
 Which set each theme uses is the `PHOTO.slots` table in `index.html`.
+
+## Change or re-download the models
+
+`tools/models/models.json` lists every model (Poly Haven id, texture size). Edit it, then:
+
+```bash
+cd walkthrough/tools/models
+npm install
+npm run fetch
+```
+
+Each model is downloaded as glTF and written to `models/` as one GLB with meshopt-compressed
+geometry and WebP textures (about a third of the original size).

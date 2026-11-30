@@ -10,7 +10,7 @@ exterior, garden and hills.
 
 | | Folder | What it is |
 |---|---|---|
-| **v2** (current) | [`walkthrough/`](walkthrough/) | Adds baked lighting (lightmaps + furniture light grid), sky reflections, AgX tone mapping with auto exposure, bloom, real CC0 photo textures with surface relief, sheer curtains and architectural details. Needs a web server. |
+| **v2** (current) | [`walkthrough/`](walkthrough/) | Adds baked lighting (lightmaps + furniture light grid), sky reflections, AgX tone mapping with auto exposure, bloom, real CC0 photo textures with surface relief, sheer curtains, architectural details, real CC0 3D furniture and plants, lived-in decor and reflective mirrors. Needs a web server. |
 | v1 | [`v1/negi-ji-walkthrough.html`](v1/negi-ji-walkthrough.html) | The single-file version. Opens straight from disk. |
 
 ## Features
@@ -21,7 +21,8 @@ exterior, garden and hills.
 - Room tour (T): glides through every room and captions its name and plan size
 - Fly-around (O): flies out through the roof, orbits the house and returns
 - Interior themes: Warm Scandinavian (2) and Warm walnut (3)
-- Phones and tablets: drag to look, on-screen arrows, large buttons along the bottom
+- Phones and tablets: drag to look, on-screen arrows, large buttons along the bottom (a lighter
+  version: no photo textures, models or bloom)
 
 ## Run v2 locally
 
@@ -34,8 +35,12 @@ and for re-baking the lighting after plan changes (`walkthrough/tools/bake`).
 
 ![Materials and details](docs/materials-and-details.png)
 
+![Real models, plants and decor](docs/models-and-clutter.jpg)
+
 ## Dependencies
 
 three.js and its add-ons load from cdn.jsdelivr.net (pinned to 0.160.0). Textures are CC0 scans
 from Poly Haven and ambientCG, stored in the repository (see
-[`walkthrough/textures/CREDITS.md`](walkthrough/textures/CREDITS.md)).
+[`walkthrough/textures/CREDITS.md`](walkthrough/textures/CREDITS.md)). The 3D models are CC0 from
+Poly Haven, stored as compressed GLB (see [`walkthrough/models/CREDITS.md`](walkthrough/models/CREDITS.md));
+the meshopt decoder loads from the same three.js CDN.

@@ -1,0 +1,30 @@
+{
+  "_comment": "CC0 models from Poly Haven used by the walkthrough. textureSize: max texture size after re-encoding (webp). Placement is in index.html (MODELS section).",
+  "models": [
+    { "id": "modern_wooden_cabinet", "textureSize": 1024, "use": "TV and media consoles, dining sideboard" },
+    { "id": "mid_century_lounge_chair", "textureSize": 1024, "use": "library lounge chair" },
+    { "id": "modern_arm_chair_01", "textureSize": 1024, "use": "bedroom armchairs" },
+    { "id": "coffee_table_round_01", "textureSize": 1024, "use": "living room coffee table" },
+    { "id": "potted_plant_01", "textureSize": 1024, "use": "tall plants" },
+    { "id": "potted_plant_02", "textureSize": 1024, "use": "leafy plants" },
+    { "id": "potted_plant_04", "textureSize": 512, "use": "succulents and tabletop plants" },
+    { "id": "ceramic_vase_01", "textureSize": 512, "use": "decor" },
+    { "id": "ceramic_vase_02", "textureSize": 512, "use": "decor" },
+    { "id": "ceramic_vase_03", "textureSize": 512, "use": "decor" },
+    { "id": "ceramic_vase_04", "textureSize": 512, "use": "decor" },
+    { "id": "brass_vase_01", "textureSize": 512, "use": "pooja" },
+    { "id": "brass_vase_02", "textureSize": 512, "use": "pooja" },
+    { "id": "book_encyclopedia_set_01", "textureSize": 1024, "use": "entry console" },
+    { "id": "throw_pillows_01", "textureSize": 512, "use": "bedroom pillows" },
+    { "id": "wooden_bowl_01", "textureSize": 512, "use": "fruit bowl" },
+    { "id": "wooden_bowl_02", "textureSize": 512, "use": "kitchen bowl" },
+    { "id": "tea_set_01", "textureSize": 512, "use": "kitchen island" },
+    { "id": "food_apple_01", "textureSize": 256, "use": "fruit" },
+    { "id": "lemon", "textureSize": 256, "use": "fruit" },
+    { "id": "food_pears_asian_01", "textureSize": 256, "use": "fruit" },
+    { "id": "standing_picture_frame_01", "textureSize": 512, "use": "nightstand" },
+    { "id": "wicker_basket_02", "textureSize": 512, "use": "living room basket" },
+    { "id": "alarm_clock_01", "textureSize": 256, "use": "nightstand" },
+    { "id": "carved_wooden_plate", "textureSize": 512, "use": "dining sideboard" }
+  ]
+}

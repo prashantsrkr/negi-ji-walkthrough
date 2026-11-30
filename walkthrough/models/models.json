@@ -1,0 +1,231 @@
+{
+  "license": "CC0 1.0 (public domain)",
+  "units": "metres",
+  "models": {
+    "modern_wooden_cabinet": {
+      "file": "modern_wooden_cabinet.glb",
+      "dimensionsMm": [
+        2440.0004148483276,
+        520.0000107288361,
+        680.1425069570541
+      ],
+      "page": "https://polyhaven.com/a/modern_wooden_cabinet"
+    },
+    "mid_century_lounge_chair": {
+      "file": "mid_century_lounge_chair.glb",
+      "dimensionsMm": [
+        1008.6143612861633,
+        1190.310776233673,
+        1169.0847246776136
+      ],
+      "page": "https://polyhaven.com/a/mid_century_lounge_chair"
+    },
+    "modern_arm_chair_01": {
+      "file": "modern_arm_chair_01.glb",
+      "dimensionsMm": [
+        820.3444182872772,
+        986.5616858005524,
+        1022.8520567470696
+      ],
+      "page": "https://polyhaven.com/a/modern_arm_chair_01"
+    },
+    "coffee_table_round_01": {
+      "file": "coffee_table_round_01.glb",
+      "dimensionsMm": [
+        1301.3009428977966,
+        1301.3015985488892,
+        491.0094439983368
+      ],
+      "page": "https://polyhaven.com/a/coffee_table_round_01"
+    },
+    "potted_plant_01": {
+      "file": "potted_plant_01.glb",
+      "dimensionsMm": [
+        588.9185070991516,
+        636.6117596626282,
+        1350.7787585258484
+      ],
+      "page": "https://polyhaven.com/a/potted_plant_01"
+    },
+    "potted_plant_02": {
+      "file": "potted_plant_02.glb",
+      "dimensionsMm": [
+        701.1570334434509,
+        657.3865860700607,
+        841.1787391305552
+      ],
+      "page": "https://polyhaven.com/a/potted_plant_02"
+    },
+    "potted_plant_04": {
+      "file": "potted_plant_04.glb",
+      "dimensionsMm": [
+        170.27407884597778,
+        185.9453096985817,
+        267.5964875961654
+      ],
+      "page": "https://polyhaven.com/a/potted_plant_04"
+    },
+    "ceramic_vase_01": {
+      "file": "ceramic_vase_01.glb",
+      "dimensionsMm": [
+        204.87193763256073,
+        206.37669414281845,
+        401.379804010503
+      ],
+      "page": "https://polyhaven.com/a/ceramic_vase_01"
+    },
+    "ceramic_vase_02": {
+      "file": "ceramic_vase_02.glb",
+      "dimensionsMm": [
+        219.83815729618073,
+        221.4527726173401,
+        309.2874630820006
+      ],
+      "page": "https://polyhaven.com/a/ceramic_vase_02"
+    },
+    "ceramic_vase_03": {
+      "file": "ceramic_vase_03.glb",
+      "dimensionsMm": [
+        112.45502531528473,
+        112.45502158999443,
+        414.438920259272
+      ],
+      "page": "https://polyhaven.com/a/ceramic_vase_03"
+    },
+    "ceramic_vase_04": {
+      "file": "ceramic_vase_04.glb",
+      "dimensionsMm": [
+        183.31684917211533,
+        181.98027461767197,
+        342.3411250114441
+      ],
+      "page": "https://polyhaven.com/a/ceramic_vase_04"
+    },
+    "brass_vase_01": {
+      "file": "brass_vase_01.glb",
+      "dimensionsMm": [
+        227.3191586136818,
+        227.31918096542358,
+        692.4719526432455
+      ],
+      "page": "https://polyhaven.com/a/brass_vase_01"
+    },
+    "brass_vase_02": {
+      "file": "brass_vase_02.glb",
+      "dimensionsMm": [
+        210.23856103420258,
+        210.2375626564026,
+        528.6410981789231
+      ],
+      "page": "https://polyhaven.com/a/brass_vase_02"
+    },
+    "book_encyclopedia_set_01": {
+      "file": "book_encyclopedia_set_01.glb",
+      "dimensionsMm": [
+        551.2974057346582,
+        163.06233406066895,
+        237.41818653931634
+      ],
+      "page": "https://polyhaven.com/a/book_encyclopedia_set_01"
+    },
+    "throw_pillows_01": {
+      "file": "throw_pillows_01.glb",
+      "dimensionsMm": [
+        1021.5678811073303,
+        627.4925470352173,
+        450.1592831220478
+      ],
+      "page": "https://polyhaven.com/a/throw_pillows_01"
+    },
+    "wooden_bowl_01": {
+      "file": "wooden_bowl_01.glb",
+      "dimensionsMm": [
+        313.08163702487946,
+        309.1423809528351,
+        93.69255532510579
+      ],
+      "page": "https://polyhaven.com/a/wooden_bowl_01"
+    },
+    "wooden_bowl_02": {
+      "file": "wooden_bowl_02.glb",
+      "dimensionsMm": [
+        130.71347028017044,
+        124.53967705368996,
+        73.09794479806442
+      ],
+      "page": "https://polyhaven.com/a/wooden_bowl_02"
+    },
+    "tea_set_01": {
+      "file": "tea_set_01.glb",
+      "dimensionsMm": [
+        918.4822738170624,
+        483.876571059227,
+        164.99304870376363
+      ],
+      "page": "https://polyhaven.com/a/tea_set_01"
+    },
+    "food_apple_01": {
+      "file": "food_apple_01.glb",
+      "dimensionsMm": [
+        97.56118059158325,
+        95.90170904994011,
+        85.38994403897959
+      ],
+      "page": "https://polyhaven.com/a/food_apple_01"
+    },
+    "lemon": {
+      "file": "lemon.glb",
+      "dimensionsMm": [
+        68.68193298578262,
+        68.2600848376751,
+        95.36931291222572
+      ],
+      "page": "https://polyhaven.com/a/lemon"
+    },
+    "food_pears_asian_01": {
+      "file": "food_pears_asian_01.glb",
+      "dimensionsMm": [
+        155.81603348255157,
+        177.93630063533783,
+        109.60551351308823
+      ],
+      "page": "https://polyhaven.com/a/food_pears_asian_01"
+    },
+    "standing_picture_frame_01": {
+      "file": "standing_picture_frame_01.glb",
+      "dimensionsMm": [
+        200.7998451590538,
+        100.2768762409687,
+        249.65811520814896
+      ],
+      "page": "https://polyhaven.com/a/standing_picture_frame_01"
+    },
+    "wicker_basket_02": {
+      "file": "wicker_basket_02.glb",
+      "dimensionsMm": [
+        374.6650815010071,
+        270.6727311015129,
+        218.15226320177317
+      ],
+      "page": "https://polyhaven.com/a/wicker_basket_02"
+    },
+    "alarm_clock_01": {
+      "file": "alarm_clock_01.glb",
+      "dimensionsMm": [
+        227.71471738815308,
+        168.41959953308105,
+        174.15538430213928
+      ],
+      "page": "https://polyhaven.com/a/alarm_clock_01"
+    },
+    "carved_wooden_plate": {
+      "file": "carved_wooden_plate.glb",
+      "dimensionsMm": [
+        271.8309164047241,
+        268.7795162200928,
+        38.11051766388118
+      ],
+      "page": "https://polyhaven.com/a/carved_wooden_plate"
+    }
+  }
+}
