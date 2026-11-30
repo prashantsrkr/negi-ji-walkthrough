@@ -94,7 +94,8 @@ change. Placement is the `REPLACE` calls and the `CLUTTER` list in `index.html` 
 | Library and living room books | a printed spine for every book (cloth hardbacks with foil titles, paperbacks, art books, leather with raised bands) from one generated atlas; page edges on top; some books lean |
 | Window and door glass | Fresnel reflections: each side of a pane reflects what it faces, the room through a box-projected reflection probe or the sky from outside. Faint against a bright garden by day; the lit room shows in the dark glass at night. |
 | Kitchen | glass-ceramic hob with printed zones, a real undermount steel sink cut into the counter, a brass gooseneck tap, soap, a utensil crock, oil and mills, a walnut board and a tea towel on a drawer handle |
-| Bathrooms | vessel basins, wall-mounted spouts with levers, soap pumps, a tumbler with toothbrushes, folded towels, towels hanging on the ladders, a candle, a teak stool by the Bedroom 1 tub and shampoo bottles on a shower shelf |
+| Bathrooms | vessel basins, wall-mounted spouts with levers, soap pumps, a tumbler with toothbrushes, folded towels, towels hanging on the ladders and robe hooks, a candle and a teak stool |
+| Walk-in showers | in place of the tubs: stone-lined wash areas behind frameless glass with thin black profiles, square black rain heads in a dropped ceiling whose LED cove washes light down the stone at night, black bar mixers with hand showers on looped hoses, a lit recessed niche with bottles and a linear drain. The master bathroom's is broad (two heads and mixers, a floating stone bench); Bedroom 1's is a compact version in its alcove. |
 
 Everything in this table is generated, so it shows on phones too (with lighter meshes). The hob, the
 sink and the glass reflect their room through probes that refresh a few at a time as the light

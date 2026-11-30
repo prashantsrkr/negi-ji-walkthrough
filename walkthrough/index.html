@@ -3314,6 +3314,7 @@
       }
       /* ---------- fittings and toiletries: taps, basins, bottles, towels ---------- */
       const FIT = {
+        matteBlack: std(0x151515, 0.42, 0.55), // shower fittings, hooks
         steel: std(0x8f9294, 0.5, 1),
         amber: std(0x7a4320, 0.12),
         bottleSage: std(0x8f9c86, 0.55),
@@ -3578,18 +3579,17 @@
       // ---- Toilet (Bedroom 1) ----
       wallWC(1.0, 21.1, "E");
       floatingVanity([8.05, 21.6, 9.75, 25.0], "W", 1);
-      ovalTub([3.4, 25.45, 7.6, 27.95]);
       towelLadder(0.6, 24.2, "E");
       {
-        // teak stool by the tub with towels and a candle
-        const g = grp(8.3, 26.6);
+        // teak stool by the shower with towels and a candle
+        const g = grp(8.6, 26.9);
         for (const a of [-1, 1]) for (const b of [-1, 1]) taperLeg(g, a * 0.38, b * 0.3, 0, 1.45, 0.04, 0.035, L.teak);
         ubox(g, 1.0, 0.1, 0.8, 0, 1.5, 0, L.teak);
         foldedTowels(g, -0.15, 1.55, 0, 0.6, 0.55, 3, L.boucle, 0.1, 13);
         candle(g, 0.3, 1.55, 0.1);
       }
       plant(9.15, 27.5, "snake", 0.6, 0, L.potBlack);
-      softRug([4.3, 24.0, 6.7, 25.2], "stripe", "#efe9df", "#b9a78c", 37);
+      softRug([4.6, 23.7, 7.0, 24.9], "stripe", "#efe9df", "#b9a78c", 37); // bath mat at the shower entry
 
       // ---- Store (pantry shelving) ----
       bookshelf([19.6, 18.5, 26.45, 19.9], "S", 7.5, 5, "store");
@@ -3901,27 +3901,21 @@
         lcyl(g, 0.19, 0.19, 0.06, 0, 5.83, 0, L.walnut, 14);
       }
 
-      // ---- Toilet (M. Bedroom): tub, double vanity, walk-in shower ----
-      ovalTub([23.3, 41.4, 25.9, 46.6]);
+      // ---- Toilet (M. Bedroom): double vanity, WC; the walk-in shower area is built with the
+      // architectural details (showerArea) ----
       wallWC(29.5, 42.2, "W");
       floatingVanity([28.85, 44.6, 30.5, 49.6], "W", 2);
-      uvBox(23.0, 49.25, 26.4, 53.375, 0, 0.1, L.travert);
-      uvBox(23.0, 49.25, 23.05, 53.375, 0.1, 7.6, L.travert);
-      uvBox(23.05, 53.32, 26.4, 53.375, 0.1, 7.6, L.travert);
-      solid(26.35, 49.3, 26.42, 53.375, 0.1, 7.4, M.glass);
-      solid(23.05, 49.25, 24.9, 49.32, 0.1, 7.4, M.glass);
-      boxMesh(24.6, 51.2, 25.4, 52.0, 7.6, 7.65, L.brass);
-      boxMesh(23.05, 51.55, 24.7, 51.65, 7.65, 7.75, L.brass);
-      towelLadder(23.6, 47.6, "E", L.linenFab);
+      towelLadder(23.55, 51.9, "E", L.linenFab);
       {
-        const g = grp(0, 0);
-        boxMesh(23.05, 51.95, 23.5, 52.95, 3.55, 3.59, L.brass);
-        bottle(g, 23.25, 3.59, 52.15, 0.62, 0.09, FIT.bottleCream, L.blackMetal);
-        bottle(g, 23.27, 3.59, 52.42, 0.55, 0.085, FIT.bottleSage, L.blackMetal);
-        bottle(g, 23.24, 3.59, 52.7, 0.5, 0.08, FIT.bottleCharcoal, L.blackMetal);
+        // black robe hooks by the shower, one with a towel
+        for (const z of [50.05, 50.65]) {
+          const g = grp(23.0, z, FACE.E);
+          lcyl(g, 0.06, 0.06, 0.12, 0, 5.6, 0.06, FIT.matteBlack, 16).rotation.x = Math.PI / 2;
+        }
+        hangTowel(grp(23.0, 50.05, FACE.E), 0.75, 1.6, 0.05, 0, 5.6, 0.13, 0, L.oatFab, { r: 0.05, T: 0.03, fold: 0.05, seed: 21 });
       }
-      plant(26.9, 41.45, "snake", 0.6, 0, L.potBlack);
-      softRug([26.1, 42.6, 27.4, 45.4], "stripe", "#efe9df", "#b9a78c", 39);
+      plant(27.45, 41.5, "snake", 0.6, 0, L.potBlack);
+      softRug([24.6, 49.35, 26.6, 50.6], "stripe", "#efe9df", "#b9a78c", 39); // bath mat at the shower entry
 
       // ---- P/W (powder room) ----
       uvBox(5.75, 46.8, 7.2, 48.3, 2.4, 2.62, L.marble);
@@ -4820,6 +4814,207 @@
         }
       }
 
+      /* ---------- walk-in shower areas (both bathrooms) ----------
+         A stone-lined wash area behind frameless glass with thin black profiles: stone floor with a
+         linear drain, square black rain heads in a dropped ceiling whose LED cove washes light down
+         the stone, black bar mixers with hand showers on looped hoses, a lit recessed niche, and in
+         the master bathroom a floating stone bench. Sides: w/e/n/s = walls at x1/x2/z1/z2. */
+      const SHOWER_BLACK = FIT.matteBlack,
+        WASH_MATS = []; // light wash on the stone, switched with the cove lights (see FIX)
+      const SIDE = {
+        w: (r) => ({ fixed: r[0], a0: r[1], a1: r[3], axis: "z", n: 1, face: "E" }),
+        e: (r) => ({ fixed: r[2], a0: r[1], a1: r[3], axis: "z", n: -1, face: "W" }),
+        n: (r) => ({ fixed: r[1], a0: r[0], a1: r[2], axis: "x", n: 1, face: "S" }),
+        s: (r) => ({ fixed: r[3], a0: r[0], a1: r[2], axis: "x", n: -1, face: "N" }),
+      };
+      // a box against side `sd`: along the side from a to b, from the wall out to depth, y1..y2
+      function sideBox(sd, a, b, d0, d1, y1, y2, mat, parent = scene) {
+        const lo = sd.fixed + sd.n * d0,
+          hi = sd.fixed + sd.n * d1,
+          [p, q] = [Math.min(lo, hi), Math.max(lo, hi)];
+        return sd.axis === "z" ? uvBox(p, a, q, b, y1, y2, mat, parent) : uvBox(a, p, b, q, y1, y2, mat, parent);
+      }
+      // a group on side `sd` at position `a` along it, local +Z pointing into the shower
+      const sideGroup = (sd, a, d = 0) =>
+        sd.axis === "z" ? grp(sd.fixed + sd.n * d, a, FACE[sd.face]) : grp(a, sd.fixed + sd.n * d, FACE[sd.face]);
+      let RAIN_TEX = null;
+      function rainHead(x, z, y, size) {
+        if (!RAIN_TEX)
+          RAIN_TEX = makeTex(256, 1, (c, n) => {
+            c.fillStyle = "#181818";
+            c.fillRect(0, 0, n, n);
+            c.fillStyle = "#4a4a4a";
+            for (let i = 1; i < 12; i++)
+              for (let j = 1; j < 12; j++) {
+                c.beginPath();
+                c.arc((i * n) / 12, (j * n) / 12, 3, 0, Math.PI * 2);
+                c.fill();
+              }
+          });
+        const m = new THREE.Mesh(new THREE.BoxGeometry(size, 0.05, size), [SHOWER_BLACK, SHOWER_BLACK, SHOWER_BLACK, new THREE.MeshStandardMaterial({ map: RAIN_TEX, roughness: 0.5, metalness: 0.4 }), SHOWER_BLACK, SHOWER_BLACK]);
+        m.position.set(x, y - 0.025, z);
+        scene.add(m);
+      }
+      // slim black bar mixer with a lever, a hand shower in its holder and a looped hose
+      function barMixer(sd, a, d) {
+        const g = sideGroup(sd, a, d);
+        lbox(g, 0.1, 0.95, 0.07, 0, 3.95, 0.035, SHOWER_BLACK);
+        lbox(g, 0.035, 0.035, 0.32, 0, 4.38, 0.2, SHOWER_BLACK).rotation.x = -0.12; // lever
+        lcyl(g, 0.04, 0.04, 0.08, 0, 3.55, 0.1, SHOWER_BLACK, 12).rotation.x = Math.PI / 2; // holder
+        const h = lcyl(g, 0.032, 0.026, 0.62, 0, 3.75, 0.15, SHOWER_BLACK, 14); // hand shower
+        h.rotation.x = 0.08;
+        lcyl(g, 0.065, 0.05, 0.05, 0, 4.07, 0.17, SHOWER_BLACK, 18);
+        tube(g, [[0, 3.48, 0.07], [-0.1, 3.1, 0.12], [-0.06, 2.55, 0.16], [0.08, 2.5, 0.17], [0.12, 2.95, 0.16], [0.02, 3.44, 0.15]], 0.016, SHOWER_BLACK, 48);
+        lcyl(g, 0.07, 0.07, 0.04, 0.55, 3.95, 0.02, SHOWER_BLACK, 20).rotation.x = Math.PI / 2; // diverter knob
+      }
+      function showerArea(o) {
+        const [x1, z1, x2, z2] = o.r,
+          STONE = L.travert,
+          top = o.soffit ?? 8.8,
+          T = 0.06; // cladding
+        // stone floor, a step down from the room, with a black linear drain along the first stone wall
+        uvBox(x1, z1, x2, z2, 0, 0.05, STONE);
+        const back = SIDE[o.stone[0]](o.r);
+        sideBox(back, back.a0 + 0.2, back.a1 - 0.2, T + 0.15, T + 0.3, 0.05, 0.06, SHOWER_BLACK);
+        // stone walls, the niche wall thicker so the niche can be recessed into it
+        for (const s of o.stone) {
+          const sd = SIDE[s](o.r),
+            ni = o.niche && o.niche.side === s ? o.niche : null;
+          if (!ni) {
+            sideBox(sd, sd.a0, sd.a1, 0, T, 0.05, top, STONE);
+            continue;
+          }
+          const D = 0.32,
+            [na, nb, ny1, ny2] = [ni.from, ni.to, ni.y1, ni.y2];
+          sideBox(sd, sd.a0, sd.a1, 0, D, 0.05, ny1, STONE);
+          sideBox(sd, sd.a0, sd.a1, 0, D, ny2, top, STONE);
+          sideBox(sd, sd.a0, na, 0, D, ny1, ny2, STONE);
+          sideBox(sd, nb, sd.a1, 0, D, ny1, ny2, STONE);
+          sideBox(sd, na, nb, 0, T, ny1, ny2, STONE); // niche back
+          sideBox(sd, na + 0.02, nb - 0.02, T, D - 0.04, ny2 - 0.03, ny2, COVE_MAT); // LED strip in the niche head
+          // bottles on the niche sill
+          const cols = [FIT.bottleCream, FIT.bottleSage, FIT.bottleCharcoal, FIT.amber],
+            n = Math.max(2, Math.min(4, Math.floor((nb - na) / 0.6))),
+            g = grp(0, 0),
+            dIn = (T + D) / 2;
+          for (let i = 0; i < n; i++) {
+            const along = na + 0.35 + ((nb - na - 0.7) * i) / Math.max(1, n - 1),
+              bx = sd.axis === "z" ? sd.fixed + sd.n * dIn : along,
+              bz = sd.axis === "z" ? along : sd.fixed + sd.n * dIn,
+              hgt = 0.42 + (i % 2) * 0.12;
+            if (i % 3 === 2) pumpBottle(g, bx, ny1, bz, cols[i % cols.length], hgt, 0.08);
+            else bottle(g, bx, ny1, bz, hgt, 0.085, cols[i % cols.length], SHOWER_BLACK);
+          }
+        }
+        // the light wash: a warm glow fading down each stone wall from the cove (lit at night)
+        for (const s of o.stone) {
+          const sd = SIDE[s](o.r),
+            len = sd.a1 - sd.a0,
+            h = top - 2.5,
+            geo = new THREE.PlaneGeometry(len, h),
+            wash = new THREE.MeshStandardMaterial({
+              color: 0x000000,
+              emissive: 0xffc98f,
+              emissiveIntensity: 0.55,
+              emissiveMap: WASH_TEX(),
+              transparent: true,
+              depthWrite: false,
+              blending: THREE.AdditiveBlending,
+            });
+          wash.userData.fixture = "cove";
+          WASH_MATS.push(wash);
+          const m = new THREE.Mesh(geo, wash),
+            d = (o.niche && o.niche.side === s ? 0.32 : T) + 0.01;
+          m.rotation.y = FACE[sd.face];
+          if (sd.axis === "z") m.position.set(sd.fixed + sd.n * d, top - h / 2, (sd.a0 + sd.a1) / 2);
+          else m.position.set((sd.a0 + sd.a1) / 2, top - h / 2, sd.fixed + sd.n * d);
+          scene.add(m);
+        }
+        // dropped ceiling, stopped short of the stone to leave a lit cove slot along it
+        const slot = 0.28,
+          c = [x1, z1, x2, z2];
+        if (o.stone.includes("w")) c[0] += slot;
+        if (o.stone.includes("e")) c[2] -= slot;
+        if (o.stone.includes("n")) c[1] += slot;
+        if (o.stone.includes("s")) c[3] -= slot;
+        boxMesh(c[0], c[1], c[2], c[3], top, CEIL, M.ceil, ceilGroup);
+        for (const s of o.stone) {
+          const sd = SIDE[s](o.r);
+          sideBox(sd, sd.a0, sd.a1, T + 0.04, slot - 0.03, CEIL - 0.03, CEIL, COVE_MAT, ceilGroup);
+        }
+        // glass with black floor track, top channel and edge profiles
+        for (const gl of o.glass) {
+          const sd = SIDE[gl.side](o.r),
+            [a, b] = [gl.from, gl.to];
+          sideBox(sd, a, b, -0.03, 0.03, 0.05, top, M.glass);
+          const lo = Math.min(sd.fixed - 0.06, sd.fixed + 0.06),
+            hi = Math.max(sd.fixed - 0.06, sd.fixed + 0.06);
+          const along = (p, q, y1, y2) => (sd.axis === "z" ? boxMesh(lo, p, hi, q, y1, y2, SHOWER_BLACK) : boxMesh(p, lo, q, hi, y1, y2, SHOWER_BLACK));
+          along(a, b, 0, 0.08); // floor track
+          along(a, b, top - 0.06, top); // top channel
+          for (const e of [a, b]) along(e - 0.025, e + 0.025, 0.05, top); // edge profiles
+          colliders.push(sd.axis === "z" ? { x1: sd.fixed - 0.05, z1: a, x2: sd.fixed + 0.05, z2: b, y1: 0, y2: top } : { x1: a, z1: sd.fixed - 0.05, x2: b, z2: sd.fixed + 0.05, y1: 0, y2: top });
+        }
+        for (const [x, z] of o.heads) rainHead(x, z, top, o.headSize ?? 1.15);
+        for (const mx of o.mixers) barMixer(SIDE[mx.side](o.r), mx.at, (o.niche && o.niche.side === mx.side ? 0.32 : T));
+        if (o.bench) {
+          const sd = SIDE[o.bench.side](o.r);
+          sideBox(sd, sd.a0 + 0.06, sd.a1 - 0.06, T, T + 1.25, 1.42, 1.68, STONE);
+          colliders.push(sd.axis === "z" ? { x1: Math.min(sd.fixed, sd.fixed + sd.n * 1.3), z1: sd.a0, x2: Math.max(sd.fixed, sd.fixed + sd.n * 1.3), z2: sd.a1, y1: 0, y2: 1.68 } : { x1: sd.a0, z1: Math.min(sd.fixed, sd.fixed + sd.n * 1.3), x2: sd.a1, z2: Math.max(sd.fixed, sd.fixed + sd.n * 1.3), y1: 0, y2: 1.68 });
+        }
+      }
+      let WASH_T = null;
+      function WASH_TEX() {
+        if (!WASH_T) {
+          const c = document.createElement("canvas");
+          c.width = 4;
+          c.height = 256;
+          const g = c.getContext("2d"),
+            gr = g.createLinearGradient(0, 0, 0, 256);
+          gr.addColorStop(0, "rgba(255,255,255,1)");
+          gr.addColorStop(0.12, "rgba(200,200,200,1)");
+          gr.addColorStop(0.45, "rgba(70,70,70,1)");
+          gr.addColorStop(1, "rgba(0,0,0,1)");
+          g.fillStyle = gr;
+          g.fillRect(0, 0, 4, 256);
+          WASH_T = new THREE.CanvasTexture(c);
+          WASH_T.colorSpace = THREE.SRGBColorSpace;
+        }
+        return WASH_T;
+      }
+      // Master bathroom: the broad wash area along the west wall
+      showerArea({
+        r: [23.0, 40.875, 26.6, 49.0],
+        stone: ["w", "n"],
+        glass: [
+          { side: "e", from: 40.875, to: 49.0 },
+          { side: "s", from: 23.0, to: 24.6 }, // the rest of the south side is the walk-in opening
+        ],
+        heads: [
+          [24.75, 43.1],
+          [24.75, 46.8],
+        ],
+        mixers: [
+          { side: "w", at: 43.1 },
+          { side: "w", at: 46.8 },
+        ],
+        niche: { side: "n", from: 23.35, to: 26.25, y1: 4.25, y2: 5.0 },
+        bench: { side: "n" },
+      });
+      // Bedroom 1 bathroom: a compact version in the alcove
+      showerArea({
+        r: [2.875, 25.2, 7.4, 28.125],
+        stone: ["s", "w"],
+        glass: [
+          { side: "e", from: 25.2, to: 28.125 },
+          { side: "n", from: 2.875, to: 5.0 }, // walk-in from the room side
+        ],
+        heads: [[5.0, 26.7]],
+        headSize: 1.0,
+        mixers: [{ side: "s", at: 5.0 }],
+        niche: { side: "w", from: 25.55, to: 27.75, y1: 4.25, y2: 5.0 },
+      });
+
       /* ---------- room labels ---------- */
       function makeLabel(text) {
         const c = document.createElement("canvas"),
@@ -5509,6 +5704,7 @@
           !m.emissive ||
           m === M.ceil ||
           m.userData.alwaysOn || // appliance displays stay lit, whatever the room's lights do
+          m.userData.fixture || // switched with a fixture explicitly (shower light wash)
           m.emissive.getHex() === 0
         )
           return;
@@ -5539,9 +5735,11 @@
         // LED slots in the ceiling bulkheads come on with the other fixtures
         COVE_MAT.emissive.setHex(0xffd9a8);
         COVE_MAT.emissiveIntensity = 1.6;
-        const coveLit = fixMat(FIX.find((f) => f.cove), COVE_MAT);
+        const coveFix = FIX.find((f) => f.cove),
+          coveLit = fixMat(coveFix, COVE_MAT);
         scene.traverse((o) => {
           if (o.material === COVE_MAT) o.material = coveLit;
+          else if (o.isMesh && WASH_MATS.includes(o.material)) o.material = fixMat(coveFix, o.material); // shower light wash
         });
         // ground-floor rooms read as lived-in after dark
         X.gfGlass.emissive.setHex(0xffc27a);
