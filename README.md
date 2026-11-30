@@ -10,7 +10,7 @@ exterior, garden and hills.
 
 | | Folder | What it is |
 |---|---|---|
-| **v2** (current) | [`walkthrough/`](walkthrough/) | Adds baked lighting (lightmaps + furniture light grid), sky reflections, AgX tone mapping with auto exposure, and bloom. Needs a web server. |
+| **v2** (current) | [`walkthrough/`](walkthrough/) | Adds baked lighting (lightmaps + furniture light grid), sky reflections, AgX tone mapping with auto exposure, bloom, real CC0 photo textures with surface relief, sheer curtains and architectural details. Needs a web server. |
 | v1 | [`v1/negi-ji-walkthrough.html`](v1/negi-ji-walkthrough.html) | The single-file version. Opens straight from disk. |
 
 ## Features
@@ -32,6 +32,10 @@ npx serve walkthrough
 Then open the printed address. See [`walkthrough/README.md`](walkthrough/README.md) for deployment
 and for re-baking the lighting after plan changes (`walkthrough/tools/bake`).
 
+![Materials and details](docs/materials-and-details.png)
+
 ## Dependencies
 
-three.js and its add-ons load from cdn.jsdelivr.net (pinned to 0.160.0). No other downloads.
+three.js and its add-ons load from cdn.jsdelivr.net (pinned to 0.160.0). Textures are CC0 scans
+from Poly Haven and ambientCG, stored in the repository (see
+[`walkthrough/textures/CREDITS.md`](walkthrough/textures/CREDITS.md)).

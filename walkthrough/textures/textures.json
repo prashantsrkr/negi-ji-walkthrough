@@ -1,0 +1,144 @@
+{
+  "license": "CC0 1.0 (public domain)",
+  "sets": {
+    "oak_honey": {
+      "sizeFt": 3.937,
+      "maps": {
+        "color": "oak_honey/color.jpg",
+        "normal": "oak_honey/normal.jpg",
+        "rough": "oak_honey/rough.jpg"
+      },
+      "source": "polyhaven",
+      "asset": "oak_wood_planks",
+      "page": "https://polyhaven.com/a/oak_wood_planks"
+    },
+    "oak_light": {
+      "sizeFt": 5.577,
+      "maps": {
+        "color": "oak_light/color.jpg",
+        "normal": "oak_light/normal.jpg",
+        "rough": "oak_light/rough.jpg"
+      },
+      "source": "polyhaven",
+      "asset": "laminate_floor_02",
+      "page": "https://polyhaven.com/a/laminate_floor_02"
+    },
+    "walnut": {
+      "sizeFt": 5.906,
+      "maps": {
+        "color": "walnut/color.jpg",
+        "normal": "walnut/normal.jpg",
+        "rough": "walnut/rough.jpg"
+      },
+      "source": "polyhaven",
+      "asset": "walnut_veneer",
+      "page": "https://polyhaven.com/a/walnut_veneer"
+    },
+    "oak_veneer": {
+      "sizeFt": 6.004,
+      "maps": {
+        "color": "oak_veneer/color.jpg",
+        "normal": "oak_veneer/normal.jpg",
+        "rough": "oak_veneer/rough.jpg"
+      },
+      "source": "polyhaven",
+      "asset": "oak_veneer_01",
+      "page": "https://polyhaven.com/a/oak_veneer_01"
+    },
+    "marble_grey": {
+      "sizeFt": 6,
+      "maps": {
+        "color": "marble_grey/color.jpg",
+        "normal": "marble_grey/normal.jpg",
+        "rough": "marble_grey/rough.jpg"
+      },
+      "source": "ambientcg",
+      "asset": "Marble012",
+      "page": "https://ambientcg.com/view?id=Marble012"
+    },
+    "marble_white": {
+      "sizeFt": 6,
+      "maps": {
+        "color": "marble_white/color.jpg",
+        "normal": "marble_white/normal.jpg",
+        "rough": "marble_white/rough.jpg"
+      },
+      "source": "ambientcg",
+      "asset": "Marble021",
+      "page": "https://ambientcg.com/view?id=Marble021"
+    },
+    "travertine": {
+      "sizeFt": 5,
+      "maps": {
+        "color": "travertine/color.jpg",
+        "normal": "travertine/normal.jpg",
+        "rough": "travertine/rough.jpg"
+      },
+      "source": "ambientcg",
+      "asset": "Travertine009",
+      "page": "https://ambientcg.com/view?id=Travertine009"
+    },
+    "terrazzo": {
+      "sizeFt": 3,
+      "maps": {
+        "color": "terrazzo/color.jpg",
+        "normal": "terrazzo/normal.jpg",
+        "rough": "terrazzo/rough.jpg"
+      },
+      "source": "ambientcg",
+      "asset": "Terrazzo009",
+      "page": "https://ambientcg.com/view?id=Terrazzo009"
+    },
+    "limestone_blocks": {
+      "sizeFt": 9.843,
+      "maps": {
+        "color": "limestone_blocks/color.jpg",
+        "normal": "limestone_blocks/normal.jpg",
+        "rough": "limestone_blocks/rough.jpg"
+      },
+      "source": "polyhaven",
+      "asset": "sandstone_blocks_08",
+      "page": "https://polyhaven.com/a/sandstone_blocks_08"
+    },
+    "terracotta": {
+      "sizeFt": 6.824,
+      "maps": {
+        "color": "terracotta/color.jpg",
+        "normal": "terracotta/normal.jpg",
+        "rough": "terracotta/rough.jpg"
+      },
+      "source": "polyhaven",
+      "asset": "terracotta_floor_tiles",
+      "page": "https://polyhaven.com/a/terracotta_floor_tiles"
+    },
+    "plaster": {
+      "sizeFt": 4.921,
+      "maps": {
+        "normal": "plaster/normal.jpg",
+        "rough": "plaster/rough.jpg"
+      },
+      "source": "polyhaven",
+      "asset": "plaster_grey_04",
+      "page": "https://polyhaven.com/a/plaster_grey_04"
+    },
+    "linen": {
+      "sizeFt": 0.888,
+      "maps": {
+        "normal": "linen/normal.jpg"
+      },
+      "source": "polyhaven",
+      "asset": "rough_linen",
+      "page": "https://polyhaven.com/a/rough_linen"
+    },
+    "leather": {
+      "sizeFt": 1.312,
+      "maps": {
+        "normal": "leather/normal.jpg",
+        "rough": "leather/rough.jpg"
+      },
+      "source": "polyhaven",
+      "asset": "brown_leather",
+      "page": "https://polyhaven.com/a/brown_leather"
+    }
+  }
+}

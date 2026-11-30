@@ -1,0 +1,8 @@
+{
+  "name": "walkthrough-texture-fetch",
+  "private": true,
+  "type": "module",
+  "description": "Downloads the walkthrough's CC0 texture sets (Poly Haven, ambientCG) into ../../textures, re-encoded at 1K.",
+  "scripts": { "fetch": "node fetch.mjs" },
+  "dependencies": { "adm-zip": "0.5.16", "sharp": "0.33.5" }
+}

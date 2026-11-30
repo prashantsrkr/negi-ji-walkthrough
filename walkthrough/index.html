@@ -3796,6 +3796,156 @@
         return m;
       })();
 
+      /* =====================================================================
+   ARCHITECTURAL DETAILS: skirting boards, switch and socket plates, ceiling
+   bulkheads with LED slots and AC grilles, a stone window sill, and sheer
+   curtains on ceiling tracks.
+   ===================================================================== */
+      const SKIRT = std(0xe9e3d9, 0.5), // painted skirting (the interior themes recolour it)
+        PLATE = std(0xf4f2ee, 0.35),
+        GRILLE = std(0x2a2c2f, 0.6),
+        COVE_MAT = new THREE.MeshStandardMaterial({ color: 0xfff4e2, roughness: 0.6 }), // lit with the night lights (see FIX)
+        SHEER = new THREE.MeshStandardMaterial({
+          color: 0xf6f2eb,
+          roughness: 0.95,
+          transparent: true,
+          opacity: 0.6,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+      const BULK_Y = 9.3; // underside of the ceiling bulkheads
+      {
+        const inRoom = (x, z, indoorOnly) =>
+          ROOMS.some((rm) => !rm.closed && !(indoorOnly && rm.open) && rm.r.some((r) => x > r[0] && x < r[2] && z > r[1] && z < r[3]));
+        const inWall = (x, z) => wallRects.some((r) => x > r[0] - 0.01 && x < r[2] + 0.01 && z > r[1] - 0.01 && z < r[3] + 0.01);
+        // a box against a wall face: `along` x or z, from a to b, face at `f`, room on side `sd`
+        const onFace = (along, a, b, f, sd, d0, d1, y1, y2, mat) =>
+          along === "x"
+            ? boxMesh(a, Math.min(f + sd * d0, f + sd * d1), b, Math.max(f + sd * d0, f + sd * d1), y1, y2, mat)
+            : boxMesh(Math.min(f + sd * d0, f + sd * d1), a, Math.max(f + sd * d0, f + sd * d1), b, y1, y2, mat);
+        const socket = (along, a, f, sd) => {
+          onFace(along, a - 0.14, a + 0.14, f, sd, 0, 0.03, 0.86, 1.14, PLATE);
+          for (const o of [-0.05, 0.05]) onFace(along, a + o - 0.02, a + o + 0.02, f, sd, 0.03, 0.035, 0.97, 1.03, F.black);
+        };
+        // skirting: walk every face of every full-height wall; skirt the stretches that face into a room
+        const STEP = 0.25;
+        for (const r of wallRects)
+          for (const [along, f, sd] of [
+            ["x", r[3], 1],
+            ["x", r[1], -1],
+            ["z", r[2], 1],
+            ["z", r[0], -1],
+          ]) {
+            const a0 = along === "x" ? r[0] : r[1],
+              a1 = along === "x" ? r[2] : r[3],
+              n = Math.max(1, Math.floor((a1 - a0) / STEP)),
+              st = (a1 - a0) / n;
+            let start = -1;
+            for (let i = 0; i <= n; i++) {
+              let ok = false;
+              if (i < n) {
+                const a = a0 + (i + 0.5) * st,
+                  [x, z] = along === "x" ? [a, f + sd * 0.2] : [f + sd * 0.2, a];
+                ok = inRoom(x, z, true) && !inWall(x, z);
+              }
+              if (ok && start < 0) start = i;
+              if (!ok && start >= 0) {
+                const sa = a0 + start * st,
+                  sb = a0 + i * st;
+                if (sb - sa > 0.3) {
+                  onFace(along, sa, sb, f, sd, 0, 0.045, 0, 0.33, SKIRT);
+                  if (sb - sa > 6) socket(along, sa + 1.4, f, sd);
+                }
+                start = -1;
+              }
+            }
+          }
+        // a light switch beside each door, on both sides of the wall where there is a room
+        for (const d of doors) {
+          if (!("group" in d)) continue; // hinged doors only (sliding doors have none)
+          const c = d.col,
+            alongZ = c.z2 - c.z1 > c.x2 - c.x1;
+          for (const off of [0.45, -0.45]) {
+            const a = off > 0 ? (alongZ ? c.z2 : c.x2) + off : (alongZ ? c.z1 : c.x1) + off,
+              mid = alongZ ? (c.x1 + c.x2) / 2 : (c.z1 + c.z2) / 2;
+            if (!(alongZ ? inWall(mid, a) : inWall(a, mid))) continue;
+            for (const [f, sd] of alongZ ? [[c.x1, -1], [c.x2, 1]] : [[c.z1, -1], [c.z2, 1]]) {
+              const [x, z] = alongZ ? [f + sd * 0.3, a] : [a, f + sd * 0.3];
+              if (!inRoom(x, z, true)) continue;
+              onFace(alongZ ? "z" : "x", a - 0.12, a + 0.12, f, sd, 0, 0.03, 3.85, 4.23, PLATE);
+              onFace(alongZ ? "z" : "x", a - 0.05, a + 0.05, f, sd, 0.03, 0.05, 3.96, 4.12, PLATE);
+            }
+            break;
+          }
+        }
+        // ceiling bulkheads with an LED slot along their inner edge, and an AC grille on one side
+        for (const [x1, z1, x2, z2, ac] of [
+          [0, 53.75, 17, 68.75, "n"], // living area
+          [17.375, 53.75, 30.5, 71.75, "w"], // M. Bedroom
+          [0, 0, 13.25, 17.75, "e"], // Bedroom 1
+          [19.5, 3.5, 30.5, 17.75, "w"], // Bedroom 2
+        ]) {
+          const B = 1.4,
+            e0 = 0.05,
+            e1 = 0.14;
+          for (const b of [
+            [x1, z1, x2, z1 + B],
+            [x1, z2 - B, x2, z2],
+            [x1, z1 + B, x1 + B, z2 - B],
+            [x2 - B, z1 + B, x2, z2 - B],
+          ])
+            boxMesh(...b, BULK_Y, CEIL, M.ceil, ceilGroup);
+          for (const sl of [
+            [x1 + B, z1 + B - e1, x2 - B, z1 + B - e0],
+            [x1 + B, z2 - B + e0, x2 - B, z2 - B + e1],
+            [x1 + B - e1, z1 + B, x1 + B - e0, z2 - B],
+            [x2 - B + e0, z1 + B, x2 - B + e1, z2 - B],
+          ])
+            boxMesh(...sl, BULK_Y - 0.02, BULK_Y, COVE_MAT, ceilGroup);
+          const cx = (x1 + x2) / 2,
+            cz = (z1 + z2) / 2,
+            h = 2.2;
+          if (ac === "n") boxMesh(cx - h, z1 + B, cx + h, z1 + B + 0.03, BULK_Y + 0.12, BULK_Y + 0.5, GRILLE, ceilGroup);
+          if (ac === "e") boxMesh(x2 - B - 0.03, cz - h, x2 - B, cz + h, BULK_Y + 0.12, BULK_Y + 0.5, GRILLE, ceilGroup);
+          if (ac === "w") boxMesh(x1 + B, cz - h, x1 + B + 0.03, cz + h, BULK_Y + 0.12, BULK_Y + 0.5, GRILLE, ceilGroup);
+        }
+        // stone sill inside the Bedroom 1 window
+        boxMesh(4.2, -0.02, 12.45, 0.3, 2.9, 3.04, L.marble);
+        // sheer curtains on ceiling tracks, drawn to the sides of the glazing
+        for (const [t1, t2, z, panels] of [
+          [1.5, 15.5, 68.4, [[1.6, 4.1], [12.9, 15.4]]], // living area: sliding door to the sitting area
+          [19.6, 28.3, 71.4, [[19.7, 22.2], [26.4, 28.3]]], // M. Bedroom: sliding door to its balcony
+          [20.6, 29.6, 3.85, [[20.7, 23.0], [27.4, 29.4]]], // Bedroom 2: sliding door to the rear balcony
+          [3.6, 13.0, 0.35, [[3.7, 5.7], [11.0, 12.9]]], // Bedroom 1: rear window
+        ]) {
+          boxMesh(t1, z - 0.05, t2, z + 0.05, BULK_Y - 0.1, BULK_Y, L.blackMetal);
+          for (const [a, b] of panels) {
+            const w = b - a,
+              y1 = 0.12,
+              y2 = BULK_Y - 0.12,
+              g = new THREE.PlaneGeometry(w, y2 - y1, Math.max(12, Math.round(w * 14)), 1),
+              p = g.attributes.position,
+              folds = Math.max(2, Math.round(w / 0.5));
+            for (let i = 0; i < p.count; i++) {
+              const u = (p.getX(i) + w / 2) / w;
+              p.setZ(i, Math.sin(u * Math.PI * 2 * folds) * 0.09 + Math.sin(u * 23.7) * 0.015); // soft folds, a little uneven
+            }
+            g.computeVertexNormals();
+            // thin fabric scatters light: keep only a hint of the folds in the shading, or it reads as blinds
+            const nn = g.attributes.normal;
+            for (let i = 0; i < nn.count; i++) {
+              const nz = nn.getZ(i) >= 0 ? 1 : -1;
+              nn.setXYZ(i, nn.getX(i) * 0.3, nn.getY(i) * 0.3, nn.getZ(i) * 0.3 + nz * 0.7);
+            }
+            g.normalizeNormals();
+            const m = new THREE.Mesh(g, SHEER);
+            m.position.set(a + w / 2, (y1 + y2) / 2, z);
+            m.renderOrder = 2;
+            scene.add(m);
+          }
+        }
+      }
+
       /* ---------- room labels ---------- */
       function makeLabel(text) {
         const c = document.createElement("canvas"),
@@ -4451,6 +4601,7 @@
         { n: "Powder room light", room: "pw", w: 1, dl: [[7.75, 48.9]] },
         { n: "Utility light", room: "util", w: 1, dl: [[25.5, 38.2]] },
         { n: "Store light", room: "store", w: 1, dl: [[23, 20.9]] },
+        { n: "Ceiling coves", room: null, w: 0, cove: true }, // LED slots in the bulkheads: glow only
       ];
       const DL_MAT = new THREE.MeshStandardMaterial({
         color: 0xf4f1ea,
@@ -4510,6 +4661,13 @@
         const ext = FIX.find((f) => f.ext),
           mat = fixMat(ext, glowMat(0xffd49a, 1.8));
         for (const b of extLights) boxMesh(...b, mat);
+        // LED slots in the ceiling bulkheads come on with the other fixtures
+        COVE_MAT.emissive.setHex(0xffd9a8);
+        COVE_MAT.emissiveIntensity = 1.6;
+        const coveLit = fixMat(FIX.find((f) => f.cove), COVE_MAT);
+        scene.traverse((o) => {
+          if (o.material === COVE_MAT) o.material = coveLit;
+        });
         // ground-floor rooms read as lived-in after dark
         X.gfGlass.emissive.setHex(0xffc27a);
         X.gfGlass.emissiveIntensity = 0.5;
@@ -4613,6 +4771,34 @@
         }
         return merged;
       }
+      /* ---------- real-scale UVs (in feet) on painted surfaces, for the plaster relief ---------- */
+      const PLASTER_MATS = new Set([M.wall, LINING, M.ceil, M.step, M.ext, X.render, WALL_OUT]);
+      {
+        scene.updateMatrixWorld(true);
+        const v = new THREE.Vector3(),
+          n = new THREE.Vector3(),
+          nm = new THREE.Matrix3();
+        scene.traverse((o) => {
+          if (!o.isMesh || o.isInstancedMesh || !PLASTER_MATS.has(o.material) || !o.geometry.attributes.uv) return;
+          const g = o.geometry,
+            pos = g.attributes.position,
+            nor = g.attributes.normal,
+            uv = g.attributes.uv;
+          nm.getNormalMatrix(o.matrixWorld);
+          for (let i = 0; i < pos.count; i++) {
+            n.fromBufferAttribute(nor, i).applyMatrix3(nm);
+            v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+            const ax = Math.abs(n.x),
+              ay = Math.abs(n.y),
+              az = Math.abs(n.z);
+            if (ax >= ay && ax >= az) uv.setXY(i, v.z, v.y);
+            else if (ay >= az) uv.setXY(i, v.x, v.z);
+            else uv.setXY(i, v.x, v.y);
+          }
+          uv.needsUpdate = true;
+        });
+      }
+
       /* =====================================================================
    BAKED LIGHTING, part 1: lightmap UVs. Every architectural surface (walls,
    linings, ceilings, stairs, floors) gets its own rectangle in one lightmap
@@ -4863,12 +5049,13 @@
         floorWood: floorMat.wood,
         floorStone: floorMat.marble,
         floorBath: floorMat.bath,
+        skirting: SKIRT,
       };
       const STYLES = {
         scandi: {
           name: "Warm Scandinavian",
           col: {
-            wall: 0xf3ece0, lining: 0xf3ece0, step: 0xd9bf98, door: 0xd8bc93, jamb: 0xc4a57c, panel: 0xc9ab82,
+            wall: 0xf3ece0, lining: 0xf3ece0, skirting: 0xf3ece0, step: 0xd9bf98, door: 0xd8bc93, jamb: 0xc4a57c, panel: 0xc9ab82,
             sheets: 0xf6efe4, metal: 0x2b2b2b, velvetGreen: 0x8f9d80, velvetBlue: 0x8ea2b2, velvetRust: 0xc89a70,
             boucle: 0xf1eadd, linenFab: 0xe4d8c5, oatFab: 0xd6c3a5, leather: 0xa8744a, duvetOat: 0xf0e7d7,
             duvetSage: 0xc5cdb9, duvetSlate: 0xbcc4cb, throwRust: 0xc28c5c, throwOat: 0xdcc6a2, throwNavy: 0x6d7e8c,
@@ -4893,7 +5080,7 @@
         walnut: {
           name: "Warm walnut",
           col: {
-            wall: 0xf2eadc, lining: 0xf2eadc, step: 0xa8703f, door: 0x6b4630, jamb: 0x5a3a26, panel: 0x4e3223,
+            wall: 0xf2eadc, lining: 0xf2eadc, skirting: 0x5a3a26, step: 0xa8703f, door: 0x6b4630, jamb: 0x5a3a26, panel: 0x4e3223,
             sheets: 0xf6f0e6, metal: 0xc08a52, velvetGreen: 0xe6dccb, velvetBlue: 0x6e7a4e, velvetRust: 0x9c4f2e,
             boucle: 0xefe6d8, linenFab: 0xdccfb9, oatFab: 0xcfb796, leather: 0x8a5530, duvetOat: 0xefe7d9,
             duvetSage: 0xbfc7a9, duvetSlate: 0xb2a493, throwRust: 0x5b3826, throwOat: 0xc8a676, throwNavy: 0x5f6c44,
@@ -4932,8 +5119,8 @@
       const LIGHT_COL = 0xffd3a0; // the room lights' original colour
       let styleKey = null,
         lightMul = 1;
-      function applyStyle(key) {
-        if (key === styleKey) key = null; // pressing the active style again restores the original
+      function applyStyle(key, quiet = false) {
+        if (!quiet && key === styleKey) key = null; // pressing the active style again restores the original
         styleKey = key;
         const S = key ? STYLES[key] : null;
         if (S && !S.maps) S.maps = S.tex(); // paint this style's textures on first use
@@ -4949,6 +5136,11 @@
             else m.sheenColor.setHex(o.sh);
           }
         }
+        if (PHOTO.sets) {
+          // real CC0 textures replace the generated finishes once loaded (desktop)
+          const pk = key || "original";
+          for (const [slot, id] of Object.entries(PHOTO.slots[pk])) photoApply(STYLE_MATS[slot], id, PHOTO.ft[slot], PHOTO.tint[pk][slot]);
+        }
         for (const m of RUG_MATS) m.color.setHex(S ? S.rug : 0xffffff);
         for (const g of FIX_GLOW) {
           g.m.emissive.setHex(g.c);
@@ -4958,10 +5150,98 @@
         lightMul = S ? S.mul : 1;
         for (const b of document.querySelectorAll("[data-style]"))
           b.setAttribute("aria-pressed", String(b.dataset.style === key));
+        if (quiet) return;
         toastEl.textContent = `Interior: ${S ? S.name : "original fit-out"}`;
         toastEl.style.display = "block";
         clearTimeout(applyStyle.timer);
         applyStyle.timer = setTimeout(() => (toastEl.style.display = "none"), 1800);
+      }
+
+      /* =====================================================================
+   PHOTO TEXTURES AND SURFACE RELIEF (desktop): real CC0 scans from
+   textures/ (see textures/CREDITS.md; tools/textures fetches them). Each
+   theme picks its own wood, stone and tile sets; walls, ceilings, fabrics
+   and leather get real plaster, weave and grain relief. Until they load,
+   and on phones, the generated finishes are used.
+   ===================================================================== */
+      const PHOTO = {
+        sets: null,
+        slots: {
+          original: { floorWood: "oak_honey", floorStone: "marble_white", floorBath: "limestone_blocks", joinery: "walnut", stone: "marble_grey", bathStone: "travertine" },
+          scandi: { floorWood: "oak_light", floorStone: "limestone_blocks", floorBath: "terrazzo", joinery: "oak_veneer", stone: "marble_white", bathStone: "marble_white" },
+          walnut: { floorWood: "oak_honey", floorStone: "travertine", floorBath: "limestone_blocks", joinery: "walnut", stone: "travertine", bathStone: "travertine" },
+        },
+        tint: { original: { joinery: 0x86644e, stone: 0xfff7ee }, scandi: {}, walnut: { joinery: 0xb08868 } },
+        // feet per UV unit that each surface was built with (its generated texture's scale)
+        ft: { floorWood: 6, floorStone: 4, floorBath: 4, joinery: 3, stone: 4, bathStone: 4 },
+        cache: new Map(),
+      };
+      function photoTex(id, map, repeat) {
+        const key = `${id}/${map}/${repeat.toFixed(4)}`;
+        if (!PHOTO.cache.has(key)) {
+          const t = PHOTO.sets[id].tex[map].clone(); // shares the image; only the tiling differs
+          t.repeat.set(repeat, repeat);
+          t.needsUpdate = true;
+          PHOTO.cache.set(key, t);
+        }
+        return PHOTO.cache.get(key);
+      }
+      function photoApply(m, id, slotFt, tint) {
+        const s = PHOTO.sets[id];
+        if (!s) return;
+        const r = slotFt / s.sizeFt,
+          before = `${!!m.normalMap}${!!m.roughnessMap}`;
+        if (s.tex.color) m.map = photoTex(id, "color", r);
+        m.normalMap = s.tex.normal ? photoTex(id, "normal", r) : null;
+        m.roughnessMap = s.tex.rough ? photoTex(id, "rough", r) : null;
+        if (m.roughnessMap) m.roughness = 1; // the scan's own roughness
+        m.color.setHex(tint ?? 0xffffff);
+        if (before !== `${!!m.normalMap}${!!m.roughnessMap}`) m.needsUpdate = true;
+      }
+      function relief(m, id, repeat, strength, withRough = false) {
+        const s = PHOTO.sets[id];
+        if (!s || !s.tex.normal) return;
+        m.normalMap = photoTex(id, "normal", repeat);
+        m.normalScale.set(strength, strength);
+        if (withRough && s.tex.rough) {
+          m.roughnessMap = photoTex(id, "rough", repeat);
+          m.roughness = 0.9;
+        }
+        m.needsUpdate = true;
+      }
+      async function loadPhotoTextures() {
+        if (IS_TOUCH || /[?&]bake\b/.test(location.search)) return; // phones stay light; the bake must be repeatable
+        try {
+          const res = await fetch("textures/textures.json", { cache: "no-cache" });
+          if (!res.ok) throw new Error(`textures.json ${res.status}`);
+          const man = await res.json(),
+            tl = new THREE.TextureLoader(),
+            sets = {};
+          await Promise.all(
+            Object.entries(man.sets).map(async ([id, s]) => {
+              const tex = {};
+              await Promise.all(
+                Object.entries(s.maps).map(async ([m, file]) => {
+                  const t = await tl.loadAsync("textures/" + file);
+                  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+                  t.anisotropy = maxAniso;
+                  t.colorSpace = m === "color" ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+                  tex[m] = t;
+                }),
+              );
+              sets[id] = { ...s, tex };
+            }),
+          );
+          PHOTO.sets = sets;
+          photoApply(floorMat.terr, "terracotta", 4); // outside sitting area and rear balcony
+          const plasterRepeat = 1 / sets.plaster.sizeFt; // painted surfaces carry UVs in feet
+          for (const m of PLASTER_MATS) relief(m, "plaster", plasterRepeat, m.userData.outdoor || m === M.ext ? 0.5 : 0.3);
+          for (const m of SOFT_MATS) if (m !== L.leather) relief(m, "linen", 6, 0.45);
+          relief(L.leather, "leather", 3, 0.7, true);
+          applyStyle(styleKey, true);
+        } catch (e) {
+          console.info("Photo textures not loaded, using generated finishes:", e.message || e);
+        }
       }
       for (const b of document.querySelectorAll("[data-style]"))
         b.addEventListener("click", () => {
@@ -5911,6 +6191,7 @@ void main() {
       }
       camera.position.set(P.x, EYE, P.z);
       loadBake();
+      loadPhotoTextures();
       loop();
     </script>
   </body>

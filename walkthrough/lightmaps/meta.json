@@ -1,8 +1,8 @@
 {
-  "hash": "884:2048x344:436061159",
+  "hash": "980:2048x356:379686978",
   "atlas": {
     "w": 2048,
-    "h": 344,
+    "h": 356,
     "pad": 2,
     "texelsPerFt": 3
   },
@@ -12,7 +12,7 @@
     "encoding": "sqrt, 8-bit; plane 0 = sky + rooms 0-2, then 4 rooms per plane"
   },
   "skyMax": 1.25,
-  "lampMax": 6.189952850341797,
+  "lampMax": 6.023946762084961,
   "rooms": [
     "stair",
     "lobby",
@@ -49,5 +49,5 @@
     "lamp": 8,
     "probe": 48
   },
-  "bakedAt": "2026-11-30T02:43:15.399Z"
+  "bakedAt": "2026-11-30T03:26:08.713Z"
 }
