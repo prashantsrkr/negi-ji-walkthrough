@@ -4539,19 +4539,21 @@
 
       // ---- Toilet (M. Bedroom): double vanity, WC; the walk-in shower area is built with the
       // architectural details (showerArea) ----
-      wallWC(29.5, 42.2, "W");
-      floatingVanity([28.85, 44.6, 30.5, 49.6], "W", 2);
-      towelLadder(23.55, 51.9, "E", L.linenFab);
+      // WC against the north wall (under the ventilator), the double vanity on the west wall south of
+      // the shower, whose way in is now on its east side; towels move to the east wall
+      wallWC(29.3, 41.875, "S");
+      floatingVanity([23.0, 49.25, 24.65, 53.25], "E", 2);
+      towelLadder(29.95, 48.3, "W", L.linenFab);
       {
-        // black robe hooks by the shower, one with a towel
-        for (const z of [50.05, 50.65]) {
-          const g = grp(23.0, z, FACE.E);
+        // black robe hooks beside the shower entry, one with a towel
+        for (const z of [45.6, 46.2]) {
+          const g = grp(30.5, z, FACE.W);
           lcyl(g, 0.06, 0.06, 0.12, 0, 5.6, 0.06, FIT.matteBlack, 16).rotation.x = Math.PI / 2;
         }
-        hangTowel(grp(23.0, 50.05, FACE.E), 0.75, 1.6, 0.05, 0, 5.6, 0.13, 0, L.oatFab, { r: 0.05, T: 0.03, fold: 0.05, seed: 21 });
+        hangTowel(grp(30.5, 46.2, FACE.W), 0.75, 1.6, 0.05, 0, 5.6, 0.13, 0, L.oatFab, { r: 0.05, T: 0.03, fold: 0.05, seed: 21 });
       }
-      plant(27.45, 41.5, "snake", 0.6, 0, L.potBlack);
-      softRug([24.6, 49.35, 26.6, 50.6], "stripe", "#efe9df", "#b9a78c", 39); // bath mat at the shower entry
+      plant(27.3, 41.45, "snake", 0.6, 0, L.potBlack);
+      softRug([26.75, 47.0, 28.0, 48.9], "stripe", "#efe9df", "#b9a78c", 39); // bath mat at the shower entry
 
       // ---- P/W (powder room) ----
       uvBox(5.75, 46.8, 7.2, 48.3, 2.4, 2.62, L.marble);
@@ -6197,8 +6199,8 @@
         r: [23.0, 40.875, 26.6, 49.0],
         stone: ["w", "n"],
         glass: [
-          { side: "e", from: 40.875, to: 49.0 },
-          { side: "s", from: 23.0, to: 24.6 }, // the rest of the south side is the walk-in opening
+          { side: "e", from: 40.875, to: 46.9 }, // the rest of the east side is the walk-in opening
+          { side: "s", from: 23.0, to: 26.6 },
         ],
         heads: [
           [24.75, 43.1],
@@ -6832,8 +6834,8 @@
           room: "tr",
           w: 1,
           pick: [
-            [30.465, 5.3, 45.85, 0.7],
-            [30.465, 5.3, 48.35, 0.7],
+            [23.035, 5.3, 50.25, 0.7], // vanity mirror backlights (west wall)
+            [23.035, 5.3, 52.25, 0.7],
           ],
           dl: [
             [26.8, 44],
