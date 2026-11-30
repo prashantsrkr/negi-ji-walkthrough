@@ -2046,6 +2046,7 @@
         return m;
       }
 
+      const SWINGS = []; // hanging seats, swayed gently in the render loop
       /* ---------- soft furnishings: shaped upholstery, pillows and draped cloth ----------
          Cushions are subdivided rounded blocks with a crowned top, a boxing seam, a seat dip and
          fine wrinkles; pillows have puffed faces and pulled corners; duvets and throws are cloth
@@ -4490,9 +4491,70 @@
       plant(16.2, 70.0, "olive", 1.1, 0, L.potStone);
       plant(16.2, 73.7, "palm", 1.0, 0, L.potStone);
       softRug([2.6, 69.8, 7.4, 74.1], "stripe", "#e8e2d4", "#7f8f73", 57);
-      coffeeRound(8.5, 76.9, 0.55, 2.4);
-      diningChair(7.25, 76.9, "E", L.outdoorFab, false);
-      diningChair(9.75, 76.9, "W", L.outdoorFab, false);
+      // jhoola (swing) outside the living room, after the reference: a wooden-based seat with open-weave
+      // rattan arms and back, light-brown cushions, hung on rope pairs from a slim teak frame (the
+      // terrace is open to the sky, so the frame stands in for a ceiling). It sways gently.
+      {
+        const cx = 8.5,
+          cz = 76.9,
+          beamY = 8.15,
+          WEAVE = new THREE.MeshStandardMaterial({
+            map: makeTex(256, 1, (c, n) => {
+              c.clearRect(0, 0, n, n);
+              c.fillStyle = "#3b2a1e";
+              for (let x = 0; x < n; x += 10) c.fillRect(x, 0, 5, n); // vertical cane strands
+              c.fillStyle = "#4a3627";
+              for (let y = 0; y < n; y += 64) c.fillRect(0, y, n, 6); // binding
+            }),
+            roughness: 0.75,
+            alphaTest: 0.5,
+            side: THREE.DoubleSide,
+          }),
+          RIM = std(0x33251a, 0.6),
+          ROPE = std(0xc8a46e, 0.85),
+          fr = grp(cx, cz);
+        WEAVE.map.colorSpace = THREE.SRGBColorSpace;
+        // teak swing frame: two posts on feet, a top beam
+        for (const s of [-1, 1]) {
+          ubox(fr, 0.28, beamY + 0.2, 0.28, s * 2.85, (beamY + 0.2) / 2, 0, L.teak);
+          ubox(fr, 0.3, 0.2, 2.8, s * 2.85, 0.1, 0, L.teak);
+          colliders.push({ x1: cx + s * 2.85 - 0.2, z1: cz - 1.4, x2: cx + s * 2.85 + 0.2, z2: cz + 1.4, y1: 0, y2: beamY });
+        }
+        ubox(fr, 6.0, 0.32, 0.3, 0, beamY + 0.04, 0, L.teak);
+        // the swinging part hangs from the beam
+        const sw = new THREE.Group();
+        sw.position.set(cx, beamY - 0.12, cz);
+        sw.userData.dynamic = true;
+        sw.userData.ph = 0.7;
+        scene.add(sw);
+        SWINGS.push(sw);
+        const yb = 1.5 - (beamY - 0.12), // seat base, relative to the hanging point
+          W = 4.4,
+          D = 2.0;
+        ubox(sw, W, 0.18, D, 0, yb, 0, L.teak); // wooden base
+        for (const s of [-1, 1]) {
+          // open-weave arms with a rounded rim
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.15, D - 0.1), WEAVE);
+          arm.position.set(s * (W / 2 - 0.06), yb + 0.66, 0);
+          sw.add(arm);
+          tube(sw, [[s * (W / 2 - 0.06), yb + 0.1, D / 2 - 0.05], [s * (W / 2 - 0.06), yb + 1.18, D / 2 - 0.08], [s * (W / 2 - 0.06), yb + 1.24, 0], [s * (W / 2 - 0.06), yb + 1.24, -D / 2 + 0.1]], 0.05, RIM, 24);
+          // rope pairs converging on the beam
+          for (const z of [-D / 2 + 0.12, D / 2 - 0.12]) tube(sw, [[s * (W / 2 + 0.06), yb + 0.05, z], [s * (W / 2 + 0.08), yb * 0.5, z * 0.55], [s * (W / 2 + 0.1), 0, 0]], 0.025, ROPE, 12);
+          lcyl(sw, 0.06, 0.06, 0.14, s * (W / 2 + 0.1), -0.02, 0, L.blackMetal, 10); // hanging ring
+        }
+        const back = new THREE.Mesh(new THREE.BoxGeometry(W - 0.1, 1.45, 0.06), WEAVE);
+        back.position.set(0, yb + 0.82, -D / 2 + 0.06);
+        sw.add(back);
+        tube(sw, [[-W / 2 + 0.06, yb + 1.55, -D / 2 + 0.06], [0, yb + 1.58, -D / 2 + 0.06], [W / 2 - 0.06, yb + 1.55, -D / 2 + 0.06]], 0.055, RIM, 24);
+        // light-brown cushions (the oat fabric used for pillows and throws inside)
+        soft(sw, W - 0.25, 0.42, D - 0.25, 0, yb + 0.3, 0.06, L.throwOat, { r: 0.15, crownTop: 0.06, dip: 0.04, seam: 0.012, wr: 0.012, seed: 41 });
+        piping(sw, W - 0.25, D - 0.25, 0.15, yb + 0.3 + 0.21 - 0.045, L.throwOat, 0, 0.06);
+        for (const s of [-1, 1]) {
+          const b = soft(sw, W / 2 - 0.2, 1.25, 0.42, s * (W / 4 - 0.02), yb + 1.12, -D / 2 + 0.32, L.throwOat, { r: 0.18, crownFront: 0.1, wr: 0.012, seed: 43 + s });
+          b.rotation.x = -0.12;
+        }
+        colliders.push({ x1: cx - W / 2, z1: cz - D / 2, x2: cx + W / 2, z2: cz + D / 2, y1: 0, y2: 3.2 });
+      }
       coffeeRound(23.9, 76.9, 0.55, 2.4);
       diningChair(22.65, 76.9, "E", L.outdoorFab, false);
       diningChair(25.15, 76.9, "W", L.outdoorFab, false);
@@ -8220,6 +8282,7 @@ void main() {
         if (IS_TOUCH) syncTouchUI();
         dayNightFrame(dt);
         swayU.value += dt;
+        for (const s of SWINGS) s.rotation.x = Math.sin(swayU.value * 0.8 + s.userData.ph) * 0.025;
         exposureFrame(dt);
         if (mirrorsDirty && performance.now() - mirrorsAt > 1000) refreshMirrors();
         else if (!IS_TOUCH && !PROBE_QUEUE.length && performance.now() - mirrorsAt > 1500) {
