@@ -10,7 +10,7 @@ exterior, garden and hills.
 
 | | Folder | What it is |
 |---|---|---|
-| **v2** (current) | [`walkthrough/`](walkthrough/) | Adds baked lighting (lightmaps + furniture light grid), sky reflections, AgX tone mapping with auto exposure, bloom, real CC0 photo textures with surface relief, sheer curtains, architectural details, real CC0 3D furniture and plants, lived-in decor and reflective mirrors. Needs a web server. |
+| **v2** (current) | [`walkthrough/`](walkthrough/) | Adds baked lighting (lightmaps + furniture light grid), sky reflections, AgX tone mapping with auto exposure, bloom, real CC0 photo textures with surface relief, sheer curtains, architectural details, real CC0 3D furniture and plants, lived-in decor, reflective mirrors and glass, modelled upholstery and bedding, printed book spines, kitchen and bathroom fittings, KTX2 textures and versioned asset URLs. Needs a web server. |
 | v1 | [`v1/negi-ji-walkthrough.html`](v1/negi-ji-walkthrough.html) | The single-file version. Opens straight from disk. |
 
 ## Features
@@ -21,6 +21,10 @@ exterior, garden and hills.
 - Room tour (T): glides through every room and captions its name and plan size
 - Fly-around (O): flies out through the roof, orbits the house and returns
 - Interior themes: Warm Scandinavian (2) and Warm walnut (3)
+- Upholstery with crowned, piped cushions; beds with quilted duvets that drape over the edge,
+  folded sheets, throws and pillows; a printed spine on every book
+- Window glass and mirrors that reflect the room (and the sky from outside); kitchen and
+  bathroom fittings, towels and toiletries
 - Phones and tablets: drag to look, on-screen arrows, large buttons along the bottom (a lighter
   version: no photo textures, models or bloom)
 
@@ -37,10 +41,13 @@ and for re-baking the lighting after plan changes (`walkthrough/tools/bake`).
 
 ![Real models, plants and decor](docs/models-and-clutter.jpg)
 
+![Upholstery, bedding, books, kitchen and bath fittings, glass at night](docs/furnishings-and-fittings.jpg)
+
 ## Dependencies
 
 three.js and its add-ons load from cdn.jsdelivr.net (pinned to 0.160.0). Textures are CC0 scans
 from Poly Haven and ambientCG, stored in the repository (see
 [`walkthrough/textures/CREDITS.md`](walkthrough/textures/CREDITS.md)). The 3D models are CC0 from
-Poly Haven, stored as compressed GLB (see [`walkthrough/models/CREDITS.md`](walkthrough/models/CREDITS.md));
-the meshopt decoder loads from the same three.js CDN.
+Poly Haven, stored as compressed GLB (see [`walkthrough/models/CREDITS.md`](walkthrough/models/CREDITS.md)).
+Textures are KTX2 (Basis Universal); the meshopt decoder and the Basis transcoder load from the same
+three.js CDN. The asset tools (`walkthrough/tools`) need Node.js 18+ and are not deployed.

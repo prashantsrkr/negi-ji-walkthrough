@@ -1,144 +1,381 @@
 {
   "license": "CC0 1.0 (public domain)",
+  "format": "KTX2 (UASTC, Zstandard, mipmaps, rows bottom-up)",
   "sets": {
     "oak_honey": {
       "sizeFt": 3.937,
       "maps": {
-        "color": "oak_honey/color.jpg",
-        "normal": "oak_honey/normal.jpg",
-        "rough": "oak_honey/rough.jpg"
+        "color": "oak_honey/color.ktx2",
+        "rough": "oak_honey/rough.ktx2",
+        "normal": "oak_honey/normal.ktx2"
       },
       "source": "polyhaven",
       "asset": "oak_wood_planks",
-      "page": "https://polyhaven.com/a/oak_wood_planks"
+      "page": "https://polyhaven.com/a/oak_wood_planks",
+      "quality": {
+        "color": {
+          "psnr": 40.03,
+          "jpegPsnr": 37.87,
+          "rdo": 2,
+          "kb": 870
+        },
+        "rough": {
+          "psnr": 40.21,
+          "jpegPsnr": 32.72,
+          "rdo": 3,
+          "kb": 1054
+        },
+        "normal": {
+          "psnr": 47.07,
+          "jpegPsnr": 45.09,
+          "rdo": 0.4,
+          "kb": 415
+        }
+      }
     },
     "oak_light": {
       "sizeFt": 5.577,
       "maps": {
-        "color": "oak_light/color.jpg",
-        "normal": "oak_light/normal.jpg",
-        "rough": "oak_light/rough.jpg"
+        "color": "oak_light/color.ktx2",
+        "rough": "oak_light/rough.ktx2",
+        "normal": "oak_light/normal.ktx2"
       },
       "source": "polyhaven",
       "asset": "laminate_floor_02",
-      "page": "https://polyhaven.com/a/laminate_floor_02"
+      "page": "https://polyhaven.com/a/laminate_floor_02",
+      "quality": {
+        "color": {
+          "psnr": 40.68,
+          "jpegPsnr": 36.45,
+          "rdo": 2,
+          "kb": 924
+        },
+        "rough": {
+          "psnr": 42.12,
+          "jpegPsnr": 38.13,
+          "rdo": 2,
+          "kb": 751
+        },
+        "normal": {
+          "psnr": 44.04,
+          "jpegPsnr": 42.54,
+          "rdo": 0.75,
+          "kb": 551
+        }
+      }
     },
     "walnut": {
       "sizeFt": 5.906,
       "maps": {
-        "color": "walnut/color.jpg",
-        "normal": "walnut/normal.jpg",
-        "rough": "walnut/rough.jpg"
+        "color": "walnut/color.ktx2",
+        "rough": "walnut/rough.ktx2",
+        "normal": "walnut/normal.ktx2"
       },
       "source": "polyhaven",
       "asset": "walnut_veneer",
-      "page": "https://polyhaven.com/a/walnut_veneer"
+      "page": "https://polyhaven.com/a/walnut_veneer",
+      "quality": {
+        "color": {
+          "psnr": 42.56,
+          "jpegPsnr": 41.16,
+          "rdo": 1.25,
+          "kb": 631
+        },
+        "rough": {
+          "psnr": 41.2,
+          "jpegPsnr": 39.26,
+          "rdo": 2,
+          "kb": 735
+        },
+        "normal": {
+          "psnr": 46.46,
+          "jpegPsnr": 44.38,
+          "rdo": 0.4,
+          "kb": 601
+        }
+      }
     },
     "oak_veneer": {
       "sizeFt": 6.004,
       "maps": {
-        "color": "oak_veneer/color.jpg",
-        "normal": "oak_veneer/normal.jpg",
-        "rough": "oak_veneer/rough.jpg"
+        "color": "oak_veneer/color.ktx2",
+        "rough": "oak_veneer/rough.ktx2",
+        "normal": "oak_veneer/normal.ktx2"
       },
       "source": "polyhaven",
       "asset": "oak_veneer_01",
-      "page": "https://polyhaven.com/a/oak_veneer_01"
+      "page": "https://polyhaven.com/a/oak_veneer_01",
+      "quality": {
+        "color": {
+          "psnr": 42.38,
+          "jpegPsnr": 38.68,
+          "rdo": 1.25,
+          "kb": 946
+        },
+        "rough": {
+          "psnr": 40.44,
+          "jpegPsnr": 32.79,
+          "rdo": 1.25,
+          "kb": 1129
+        },
+        "normal": {
+          "psnr": 46.27,
+          "jpegPsnr": 43.29,
+          "rdo": 0.4,
+          "kb": 637
+        }
+      }
     },
     "marble_grey": {
       "sizeFt": 6,
       "maps": {
-        "color": "marble_grey/color.jpg",
-        "normal": "marble_grey/normal.jpg",
-        "rough": "marble_grey/rough.jpg"
+        "color": "marble_grey/color.ktx2",
+        "rough": "marble_grey/rough.ktx2",
+        "normal": "marble_grey/normal.ktx2"
       },
       "source": "ambientcg",
       "asset": "Marble012",
-      "page": "https://ambientcg.com/view?id=Marble012"
+      "page": "https://ambientcg.com/view?id=Marble012",
+      "quality": {
+        "color": {
+          "psnr": 43.25,
+          "jpegPsnr": 33.42,
+          "rdo": 2,
+          "kb": 1156
+        },
+        "rough": {
+          "psnr": 42.8,
+          "jpegPsnr": 40.57,
+          "rdo": 2,
+          "kb": 741
+        },
+        "normal": {
+          "psnr": 61.48,
+          "jpegPsnr": 51.95,
+          "rdo": 0,
+          "kb": 614
+        }
+      }
     },
     "marble_white": {
       "sizeFt": 6,
       "maps": {
-        "color": "marble_white/color.jpg",
-        "normal": "marble_white/normal.jpg",
-        "rough": "marble_white/rough.jpg"
+        "color": "marble_white/color.ktx2",
+        "rough": "marble_white/rough.ktx2",
+        "normal": "marble_white/normal.ktx2"
       },
       "source": "ambientcg",
       "asset": "Marble021",
-      "page": "https://ambientcg.com/view?id=Marble021"
+      "page": "https://ambientcg.com/view?id=Marble021",
+      "quality": {
+        "color": {
+          "psnr": 40.96,
+          "jpegPsnr": 38.8,
+          "rdo": 2,
+          "kb": 749
+        },
+        "rough": {
+          "psnr": 47.62,
+          "jpegPsnr": 46.29,
+          "rdo": 2,
+          "kb": 666
+        },
+        "normal": {
+          "psnr": 53.31,
+          "jpegPsnr": 52.09,
+          "rdo": 0.4,
+          "kb": 361
+        }
+      }
     },
     "travertine": {
       "sizeFt": 5,
       "maps": {
-        "color": "travertine/color.jpg",
-        "normal": "travertine/normal.jpg",
-        "rough": "travertine/rough.jpg"
+        "color": "travertine/color.ktx2",
+        "rough": "travertine/rough.ktx2",
+        "normal": "travertine/normal.ktx2"
       },
       "source": "ambientcg",
       "asset": "Travertine009",
-      "page": "https://ambientcg.com/view?id=Travertine009"
+      "page": "https://ambientcg.com/view?id=Travertine009",
+      "quality": {
+        "color": {
+          "psnr": 42.28,
+          "jpegPsnr": 40.06,
+          "rdo": 1.25,
+          "kb": 857
+        },
+        "rough": {
+          "psnr": 50.31,
+          "jpegPsnr": 47.88,
+          "rdo": 3,
+          "kb": 630
+        },
+        "normal": {
+          "psnr": 53.6,
+          "jpegPsnr": 52.16,
+          "rdo": 0.4,
+          "kb": 380
+        }
+      }
     },
     "terrazzo": {
       "sizeFt": 3,
       "maps": {
-        "color": "terrazzo/color.jpg",
-        "normal": "terrazzo/normal.jpg",
-        "rough": "terrazzo/rough.jpg"
+        "color": "terrazzo/color.ktx2",
+        "rough": "terrazzo/rough.ktx2",
+        "normal": "terrazzo/normal.ktx2"
       },
       "source": "ambientcg",
       "asset": "Terrazzo009",
-      "page": "https://ambientcg.com/view?id=Terrazzo009"
+      "page": "https://ambientcg.com/view?id=Terrazzo009",
+      "quality": {
+        "color": {
+          "psnr": 41.26,
+          "jpegPsnr": 32.38,
+          "rdo": 1.25,
+          "kb": 1035
+        },
+        "rough": {
+          "psnr": 45.73,
+          "jpegPsnr": 44.36,
+          "rdo": 2,
+          "kb": 716
+        },
+        "normal": {
+          "psnr": 49.77,
+          "jpegPsnr": 47.78,
+          "rdo": 0.4,
+          "kb": 416
+        }
+      }
     },
     "limestone_blocks": {
       "sizeFt": 9.843,
       "maps": {
-        "color": "limestone_blocks/color.jpg",
-        "normal": "limestone_blocks/normal.jpg",
-        "rough": "limestone_blocks/rough.jpg"
+        "rough": "limestone_blocks/rough.ktx2",
+        "color": "limestone_blocks/color.ktx2",
+        "normal": "limestone_blocks/normal.ktx2"
       },
       "source": "polyhaven",
       "asset": "sandstone_blocks_08",
-      "page": "https://polyhaven.com/a/sandstone_blocks_08"
+      "page": "https://polyhaven.com/a/sandstone_blocks_08",
+      "quality": {
+        "rough": {
+          "psnr": 47.33,
+          "jpegPsnr": 45.8,
+          "rdo": 3,
+          "kb": 615
+        },
+        "color": {
+          "psnr": 44.21,
+          "jpegPsnr": 42.54,
+          "rdo": 1.25,
+          "kb": 686
+        },
+        "normal": {
+          "psnr": 46.93,
+          "jpegPsnr": 45.36,
+          "rdo": 1.25,
+          "kb": 464
+        }
+      }
     },
     "terracotta": {
       "sizeFt": 6.824,
       "maps": {
-        "color": "terracotta/color.jpg",
-        "normal": "terracotta/normal.jpg",
-        "rough": "terracotta/rough.jpg"
+        "color": "terracotta/color.ktx2",
+        "rough": "terracotta/rough.ktx2",
+        "normal": "terracotta/normal.ktx2"
       },
       "source": "polyhaven",
       "asset": "terracotta_floor_tiles",
-      "page": "https://polyhaven.com/a/terracotta_floor_tiles"
+      "page": "https://polyhaven.com/a/terracotta_floor_tiles",
+      "quality": {
+        "color": {
+          "psnr": 40.43,
+          "jpegPsnr": 39.19,
+          "rdo": 2,
+          "kb": 732
+        },
+        "rough": {
+          "psnr": 40.07,
+          "jpegPsnr": 36.87,
+          "rdo": 3,
+          "kb": 832
+        },
+        "normal": {
+          "psnr": 44.78,
+          "jpegPsnr": 40.37,
+          "rdo": 0.4,
+          "kb": 840
+        }
+      }
     },
     "plaster": {
       "sizeFt": 4.921,
       "maps": {
-        "normal": "plaster/normal.jpg",
-        "rough": "plaster/rough.jpg"
+        "rough": "plaster/rough.ktx2",
+        "normal": "plaster/normal.ktx2"
       },
       "source": "polyhaven",
       "asset": "plaster_grey_04",
-      "page": "https://polyhaven.com/a/plaster_grey_04"
+      "page": "https://polyhaven.com/a/plaster_grey_04",
+      "quality": {
+        "rough": {
+          "psnr": 40.69,
+          "jpegPsnr": 37.19,
+          "rdo": 3,
+          "kb": 802
+        },
+        "normal": {
+          "psnr": 36.41,
+          "jpegPsnr": 28.8,
+          "rdo": 0,
+          "kb": 1285
+        }
+      }
     },
     "linen": {
       "sizeFt": 0.888,
       "maps": {
-        "normal": "linen/normal.jpg"
+        "normal": "linen/normal.ktx2"
       },
       "source": "polyhaven",
       "asset": "rough_linen",
-      "page": "https://polyhaven.com/a/rough_linen"
+      "page": "https://polyhaven.com/a/rough_linen",
+      "quality": {
+        "normal": {
+          "psnr": 41.31,
+          "jpegPsnr": 36.83,
+          "rdo": 0,
+          "kb": 1190
+        }
+      }
     },
     "leather": {
       "sizeFt": 1.312,
       "maps": {
-        "normal": "leather/normal.jpg",
-        "rough": "leather/rough.jpg"
+        "rough": "leather/rough.ktx2",
+        "normal": "leather/normal.ktx2"
       },
       "source": "polyhaven",
       "asset": "brown_leather",
-      "page": "https://polyhaven.com/a/brown_leather"
+      "page": "https://polyhaven.com/a/brown_leather",
+      "quality": {
+        "rough": {
+          "psnr": 41.49,
+          "jpegPsnr": 31.18,
+          "rdo": 2,
+          "kb": 1174
+        },
+        "normal": {
+          "psnr": 37.6,
+          "jpegPsnr": 29.35,
+          "rdo": 0,
+          "kb": 1305
+        }
+      }
     }
   }
 }

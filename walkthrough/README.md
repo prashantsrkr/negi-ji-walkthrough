@@ -13,15 +13,15 @@ walkthrough/
     lightmap.lmz      lightmaps for walls, floors, ceilings, stairs (gzip, ~0.5 MB)
     volume.bin        light grid for furniture (half floats)
     meta.json         layout fingerprint, scales, bake settings
-  textures/           real CC0 texture sets, 1K JPEG (made by tools/textures; ~4 MB)
-    textures.json     the sets, their real-world size and maps
+  textures/           real CC0 texture sets, 1K KTX2 (made by tools/assets; 26.9 MB)
+    textures.json     the sets, their real-world size, maps and measured quality
     CREDITS.md        source of every set (Poly Haven, ambientCG; all CC0)
-  models/             real CC0 3D models, compressed GLB (made by tools/models; ~9 MB)
-    models.json       the models and their sizes
+  models/             real CC0 3D models, GLB with KTX2 textures (made by tools/assets; 37.1 MB)
+    models.json       the models, their sizes and measured texture quality
     CREDITS.md        source of every model (Poly Haven; all CC0)
   tools/bake/         the light-baking tool (not needed on the server)
-  tools/textures/     downloads and re-encodes the texture sets (not needed on the server)
-  tools/models/       downloads and compresses the models (not needed on the server)
+  tools/assets/       downloads the texture sets and models and encodes them (not needed on the server)
+  tools/stamp-versions.mjs   writes content hashes into a deployed copy of index.html
 ```
 
 ## Run it
@@ -33,8 +33,18 @@ from disk still works, but falls back to the previous (unbaked) lighting.
 npx serve walkthrough
 ```
 
-Deploy: upload the folder (without `tools/` if you like) to any static web server.
-No server configuration is needed; `.lmz`, `.bin` and `.glb` are fetched as plain binary files.
+Deploy: copy `index.html`, `lightmaps/`, `textures/` and `models/` to any static web server, then
+stamp the asset versions into the copy (the GitHub Pages workflow does both):
+
+```bash
+node walkthrough/tools/stamp-versions.mjs <deployed folder>
+```
+
+Every texture, model and bake file is then requested as `file?v=<content hash>`, so a changed file
+always gets a new URL and an unchanged one stays cached. On your own server, serve `index.html`
+with `Cache-Control: no-cache` and everything else with a long lifetime, for example
+`Cache-Control: public, max-age=31536000, immutable`. No other server configuration is needed:
+`.ktx2`, `.glb`, `.lmz` and `.bin` are fetched as plain binary files.
 
 ## What the lighting does
 
@@ -73,6 +83,21 @@ camera.
 Models are lit by the same baked light grid as the furniture, so no re-bake is needed when they
 change. Placement is the `REPLACE` calls and the `CLUTTER` list in `index.html` (MODELS section).
 
+## Furniture, bedding, books, glass and fittings
+
+| What | How |
+|---|---|
+| Sofas, lounge chairs, dining chairs, counter stools, benches | modelled upholstery: rounded, crowned cushions with a boxing seam and piping, a slight sitting dip, fine wrinkles, tapered legs. Poly Haven has no CC0 sofa, bed or dining chair in a modern style, so these are built in code (and stay CC0). |
+| Beds | channel-tufted headboards, a mattress in a fitted sheet, a quilted duvet that rolls over the sides and foot and hangs in folds, a top sheet folded back, a throw across the foot, euro shams, sleeping pillows and a lumbar cushion |
+| Library and living room books | a printed spine for every book (cloth hardbacks with foil titles, paperbacks, art books, leather with raised bands) from one generated atlas; page edges on top; some books lean |
+| Window and door glass | Fresnel reflections: each side of a pane reflects what it faces, the room through a box-projected reflection probe or the sky from outside. Faint against a bright garden by day; the lit room shows in the dark glass at night. |
+| Kitchen | glass-ceramic hob with printed zones, a real undermount steel sink cut into the counter, a brass gooseneck tap, soap, a utensil crock, oil and mills, a walnut board and a tea towel on a drawer handle |
+| Bathrooms | vessel basins, wall-mounted spouts with levers, soap pumps, a tumbler with toothbrushes, folded towels, towels hanging on the ladders, a candle, a teak stool by the Bedroom 1 tub and shampoo bottles on a shower shelf |
+
+Everything in this table is generated, so it shows on phones too (with lighter meshes). The hob, the
+sink and the glass reflect their room through probes that refresh a few at a time as the light
+changes (desktop only).
+
 ## Architectural details
 
 Skirting boards, switch and socket plates, ceiling bulkheads with LED slots (lit with the night
@@ -97,28 +122,43 @@ npm run bake                       # a few minutes; npm run bake:quick for a fas
 The tool opens the page headlessly, reads the exact geometry and lights, traces rays on every
 CPU core and rewrites `lightmaps/`. Furniture moves or theme changes do not need a re-bake.
 
-## Change or re-download the textures
+## KTX2 textures
 
-`tools/textures/sets.json` lists every set (source, asset id, real-world size, which maps). Edit it,
-then:
+Texture sets and the textures inside the models are KTX2 (Basis Universal UASTC with Zstandard and
+pre-built mipmaps). The browser transcodes them in a worker to the GPU's own compressed format
+(BC7 on most desktops), so they:
+
+- upload without decoding on the main thread and without building mipmaps (no load-time hitches);
+- use about a quarter of the GPU memory of the JPEG/WebP versions (on GPUs with BC7 or ASTC, which is
+  practically every desktop and laptop);
+- are never resampled or recompressed on the GPU, so what was measured is what is drawn.
+
+**Quality rule (no compromise).** For every image the encoder measures how close the old JPEG/WebP
+was to the original scan (PSNR), then picks the smallest KTX2 that is at least 1 dB closer than
+that, and never below 40 dB (44 dB for normal maps). Where even the highest UASTC setting cannot
+reach the floor (very noisy relief maps: linen, leather, plaster), that highest setting is used.
+The measured values are in `textures/textures.json` and `models/models.json`.
+
+| | Before (JPEG / WebP) | Now (KTX2) |
+|---|---|---|
+| Texture sets: download | 3.8 MB | 26.9 MB |
+| Models: download | 9.0 MB | 37.1 MB |
+| Faithfulness to the original scans | JPEG sets 40.4 dB, model WebP 38.5 dB (average PSNR) | 44.2 dB and 42.6 dB; every one of the 122 images is closer than before (by at least 1 dB) |
+
+The trade-off: higher fidelity costs bytes, so the first visit downloads more. With the versioned
+URLs above, later visits load everything from the browser cache.
+
+## Change or re-download the textures and models
+
+`tools/assets/sets.json` lists every texture set (source, asset id, real-world size, which maps);
+`tools/assets/models.json` lists every model (Poly Haven id, texture size). Edit them, then:
 
 ```bash
-cd walkthrough/tools/textures
+cd walkthrough/tools/assets
 npm install
-npm run fetch
+npm run textures   # about 10 minutes on 4 cores
+npm run models     # about 10 minutes on 4 cores
 ```
 
-Which set each theme uses is the `PHOTO.slots` table in `index.html`.
-
-## Change or re-download the models
-
-`tools/models/models.json` lists every model (Poly Haven id, texture size). Edit it, then:
-
-```bash
-cd walkthrough/tools/models
-npm install
-npm run fetch
-```
-
-Each model is downloaded as glTF and written to `models/` as one GLB with meshopt-compressed
-geometry and WebP textures (about a third of the original size).
+Encoding uses the Basis Universal encoder compiled to WebAssembly (the `ktx2-encoder` package), so
+no native tools are needed. Which set each theme uses is the `PHOTO.slots` table in `index.html`.

@@ -644,6 +644,7 @@
       import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
       import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
       import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+      import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 
       // The sky reflection map (see "ENVIRONMENT LIGHTING") is used for reflections only. Ambient
       // light comes from the hemisphere light outdoors and from the baked lighting indoors, so the
@@ -706,6 +707,17 @@
         };
       }
       const maxAniso = renderer.capabilities.getMaxAnisotropy();
+      /* Versioned asset URLs. tools/stamp-versions.mjs writes each file's content hash into the
+         deployed copy of this page, so a changed texture, model or bake gets a new URL and no browser
+         or CDN keeps serving a stale copy; unchanged files stay cached. Unstamped (local) runs fetch
+         the plain paths and revalidate the manifests. */
+      const ASSET_V = /*@asset-versions*/ {};
+      const av = (p) => (ASSET_V[p] ? `${p}?v=${ASSET_V[p]}` : p);
+      const fetchAsset = (p) => fetch(av(p), ASSET_V[p] ? {} : { cache: "no-cache" });
+      // KTX2 (Basis Universal) textures: transcoded in a worker to the GPU's own compressed format
+      let ktx2 = null;
+      const ktx2Loader = () =>
+        (ktx2 ||= new KTX2Loader().setTranscoderPath("https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/basis/").detectSupport(renderer));
       function makeTex(px, ft, draw, seed = 1) {
         const c = document.createElement("canvas");
         c.width = c.height = px;
@@ -1939,6 +1951,359 @@
         return m;
       }
 
+      /* ---------- soft furnishings: shaped upholstery, pillows and draped cloth ----------
+         Cushions are subdivided rounded blocks with a crowned top, a boxing seam, a seat dip and
+         fine wrinkles; pillows have puffed faces and pulled corners; duvets and throws are cloth
+         sheets that roll over the mattress edge and hang with folds. UVs are in feet / SOFT_UV_FT so
+         the linen and leather relief keep one real-world scale on every piece. */
+      const SOFT_LOD = matchMedia("(hover: none) and (pointer: coarse)").matches ? 0.6 : 1,
+        SOFT_UV_FT = 2;
+      // smooth, deterministic wobble in [-1, 1] for wrinkles and folds
+      const wob = (x, y, z, s) =>
+        Math.sin(x * 1.7 + y * 0.6 + s * 1.31) * 0.5 +
+        Math.sin(z * 2.3 - x * 1.1 + s * 2.17) * 0.3 +
+        Math.sin((x + z) * 3.7 + y * 2.9 + s * 0.73) * 0.2;
+      // lattice along one axis of a rounded block: dense across the rounded edges, sparse in the flat middle
+      function softAxis(half, r) {
+        const k = Math.max(2, Math.round(3 * SOFT_LOD)),
+          m = Math.max(1, Math.ceil((2 * (half - r)) / (0.22 / SOFT_LOD))),
+          out = [];
+        for (let i = 0; i <= k; i++) out.push(-half + (r * i) / k);
+        for (let i = 1; i < m; i++) out.push(-half + r + (2 * (half - r) * i) / m);
+        for (let i = 0; i <= k; i++) out.push(half - r + (r * i) / k);
+        return out;
+      }
+      /* softBlock(w, h, d, opts): an upholstered block centred on the origin.
+         r edge radius; crown{Top,Front,Back,Side} bulge (ft); seam: groove where top and bottom
+         panels meet the sides; dip: seat sag towards the front; wr: wrinkle depth; bend: sides
+         curve forwards by this much (chair backs); seed varies the wrinkles. */
+      function softBlock(w, h, d, o = {}) {
+        const r = Math.min(o.r ?? 0.15, w * 0.45, h * 0.45, d * 0.45),
+          hw = w / 2,
+          hh = h / 2,
+          hd = d / 2,
+          A = [softAxis(hw, r), softAxis(hh, r), softAxis(hd, r)],
+          half = [hw, hh, hd],
+          seed = o.seed ?? 1,
+          wr = o.wr ?? 0.01;
+        const pos = [],
+          uvs = [],
+          keys = [],
+          idx = [],
+          keyOf = new Map(),
+          p = new THREE.Vector3(),
+          n = new THREE.Vector3(),
+          c = new THREE.Vector3();
+        // faces: [normal axis, sign, u axis, v axis]
+        const FACES = [
+          [0, 1, 2, 1], [0, -1, 2, 1], [1, 1, 0, 2], [1, -1, 0, 2], [2, 1, 0, 1], [2, -1, 0, 1],
+        ];
+        for (const [ax, sg, ua, va] of FACES) {
+          const U = A[ua],
+            V = A[va],
+            base = pos.length / 3;
+          for (let j = 0; j < V.length; j++)
+            for (let i = 0; i < U.length; i++) {
+              const g = [0, 0, 0];
+              g[ax] = sg * half[ax];
+              g[ua] = U[i];
+              g[va] = V[j];
+              const key = g.map((x) => Math.round(x * 4096)).join();
+              if (!keyOf.has(key)) keyOf.set(key, keyOf.size);
+              keys.push(keyOf.get(key));
+              // project the lattice point onto the rounded box
+              p.fromArray(g);
+              c.set(
+                THREE.MathUtils.clamp(p.x, -hw + r, hw - r),
+                THREE.MathUtils.clamp(p.y, -hh + r, hh - r),
+                THREE.MathUtils.clamp(p.z, -hd + r, hd - r),
+              );
+              n.subVectors(p, c);
+              if (n.lengthSq() < 1e-12) n.set(0, 0, 0).setComponent(ax, sg);
+              n.normalize();
+              p.copy(c).addScaledVector(n, r);
+              const ux = p.x / hw,
+                uy = p.y / hh,
+                uz = p.z / hd,
+                bump = (a, b) => Math.max(0, 1 - a * a) * Math.max(0, 1 - b * b);
+              let disp = 0;
+              if (o.crownTop) disp += o.crownTop * Math.max(n.y, 0) * bump(ux, uz);
+              if (o.crownFront) disp += o.crownFront * Math.max(n.z, 0) * bump(ux, uy);
+              if (o.crownBack) disp += o.crownBack * Math.max(-n.z, 0) * bump(ux, uy);
+              if (o.crownSide) disp += o.crownSide * Math.abs(n.x) * bump(uz, uy);
+              if (o.seam) disp -= o.seam * Math.exp(-(((Math.abs(n.y) - 0.7) / 0.13) ** 2));
+              if (o.dip) disp -= o.dip * Math.max(n.y, 0) * Math.exp(-(ux * ux) / 0.45 - ((uz - 0.25) ** 2) / 0.5);
+              // wrinkles gather towards the seams and edges
+              const edge = 1 - bump(ux, uz) * bump(uy, 0);
+              disp += wr * wob(p.x * 3.1, p.y * 3.1, p.z * 3.1, seed) * (0.35 + 0.65 * edge);
+              p.addScaledVector(n, disp);
+              if (o.bend) p.z += o.bend * (p.x / hw) ** 2;
+              pos.push(p.x, p.y, p.z);
+              uvs.push(g[ua] / SOFT_UV_FT, g[va] / SOFT_UV_FT);
+            }
+          // (u x v) points along +ax for an even permutation of the axes; wind so it points outwards
+          const nu = U.length,
+            even = (ua + 1) % 3 === va,
+            flip = (even ? 1 : -1) * sg > 0;
+          for (let j = 0; j < V.length - 1; j++)
+            for (let i = 0; i < nu - 1; i++) {
+              const a = base + j * nu + i,
+                b = a + 1,
+                cc = a + nu,
+                dd = cc + 1;
+              if (flip) idx.push(a, b, dd, a, dd, cc); // u x v, outwards
+              else idx.push(a, dd, b, a, cc, dd);
+            }
+        }
+        return softGeometry(pos, uvs, idx, keys);
+      }
+      // smooth normals across panel borders (shared lattice keys), separate UVs per panel
+      function softGeometry(pos, uvs, idx, keys) {
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        if (keys) {
+          const nrm = geo.attributes.normal.array,
+            acc = new Float32Array((Math.max(...keys) + 1) * 3);
+          for (let i = 0; i < keys.length; i++)
+            for (let k = 0; k < 3; k++) acc[keys[i] * 3 + k] += nrm[i * 3 + k];
+          const v = new THREE.Vector3();
+          for (let i = 0; i < keys.length; i++) v.fromArray(acc, keys[i] * 3).normalize().toArray(nrm, i * 3);
+        }
+        return geo;
+      }
+      function soft(g, w, h, d, x, y, z, mat, o) {
+        const m = new THREE.Mesh(softBlock(w, h, d, o), mat);
+        m.position.set(x, y, z);
+        m.castShadow = m.receiveShadow = true;
+        g.add(m);
+        return m;
+      }
+      // piping cord around a cushion's top (and bottom) seam
+      function piping(g, w, d, r, y, mat, x = 0, z = 0, rad = 0.022) {
+        const hx = w / 2 - r * 0.3,
+          hz = d / 2 - r * 0.3,
+          rc = Math.min(r * 0.75, hx, hz),
+          pts = [];
+        for (let q = 0; q < 4; q++) {
+          const cx = q === 0 || q === 3 ? hx - rc : -hx + rc,
+            cz = q < 2 ? hz - rc : -hz + rc,
+            a0 = (q * Math.PI) / 2;
+          for (let s = 0; s <= 4; s++) {
+            const a = a0 + (s / 4) * (Math.PI / 2);
+            pts.push(new THREE.Vector3(cx + rc * Math.cos(a), 0, cz + rc * Math.sin(a)));
+          }
+        }
+        const curve = new THREE.CatmullRomCurve3(pts, true, "centripetal"),
+          m = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.round(64 * SOFT_LOD), rad, 6, true), mat);
+        m.position.set(x, y, z);
+        g.add(m);
+        return m;
+      }
+      /* pillowGeo(w, h, t): a throw pillow in the XY plane, t thick (along Z). corner: how far the
+         corners pull out past the edge middles; chop: the dent of a "karate chop" at the top. */
+      function pillowGeo(w, h, t, { corner = 0.08, chop = 0, seed = 1 } = {}) {
+        const N = Math.max(10, Math.round(22 * SOFT_LOD)),
+          pos = [],
+          uvs = [],
+          idx = [];
+        for (const s of [1, -1]) {
+          const base = pos.length / 3;
+          for (let j = 0; j <= N; j++)
+            for (let i = 0; i <= N; i++) {
+              const u = Math.sin((i / N - 0.5) * Math.PI),
+                v = Math.sin((j / N - 0.5) * Math.PI);
+              const x = ((u * w) / 2) * (1 - corner * (1 - v * v)),
+                y = ((v * h) / 2) * (1 - corner * (1 - u * u));
+              let z = (t / 2) * Math.pow(Math.max(0, (1 - u * u) * (1 - v * v)), 0.42);
+              if (chop) z *= 1 - chop * Math.exp(-(u * u) / 0.02) * THREE.MathUtils.smoothstep(v, -0.1, 0.9);
+              z += t * 0.05 * wob(x * 4, y * 4, s, seed) * (1 - (1 - u * u) * (1 - v * v));
+              pos.push(x, y, s * z);
+              uvs.push(x / SOFT_UV_FT, y / SOFT_UV_FT);
+            }
+          for (let j = 0; j < N; j++)
+            for (let i = 0; i < N; i++) {
+              const a = base + j * (N + 1) + i,
+                b = a + 1,
+                c = a + N + 1,
+                d = c + 1;
+              if (s > 0) idx.push(a, b, d, a, d, c);
+              else idx.push(a, d, b, a, c, d);
+            }
+        }
+        return softGeometry(pos, uvs, idx);
+      }
+      function pillow(g, w, h, t, x, y, z, rx, ry, rz, mat, o) {
+        const m = new THREE.Mesh(pillowGeo(w, h, t, o), mat);
+        m.position.set(x, y, z);
+        m.rotation.set(rx, ry, rz);
+        m.castShadow = m.receiveShadow = true;
+        g.add(m);
+        return m;
+      }
+      /* drape(o): cloth laid over a box-shaped support (a mattress, a seat) whose top is at y = o.Y,
+         spanning x in [-o.W/2, o.W/2] and z up to o.zFoot (+Z is the foot). The sheet is o.S wide
+         and runs from z = o.t0 to o.t1; whatever lies past the support's sides or foot rolls over
+         an edge of radius o.R and hangs, with folds growing towards the hem. o.T is the cloth
+         thickness, o.quilt the spacing of quilted channels (0 for none), o.fold the fold depth. */
+      function drapeGeo(o) {
+        const { W, Y, zFoot, S, t0, t1, R = 0.18, T = 0.08, quilt = 0, fold = 0.06, seed = 1, sides = true } = o;
+        const NS = Math.max(12, Math.round((S / 0.12) * SOFT_LOD)),
+          NT = Math.max(12, Math.round(((t1 - t0) / 0.12) * SOFT_LOD)),
+          arc = (Math.PI / 2) * R;
+        const map = (s, t, out) => {
+          const ex = sides ? Math.max(0, Math.abs(s) - W / 2) : 0,
+            ez = Math.max(0, t - zFoot),
+            bx = sides ? THREE.MathUtils.clamp(s, -W / 2, W / 2) : s,
+            bz = Math.min(t, zFoot),
+            d = Math.hypot(ex, ez);
+          if (d < 1e-6) {
+            let y = Y + 0.018 * wob(s * 2.1, 0, t * 1.7, seed) + 0.008 * wob(t * 6.3, s * 5.1, 0, seed + 3);
+            if (quilt) {
+              // stitched channels pull the filling down; the squares between them puff up
+              const qs = Math.cos((Math.PI * 2 * s) / quilt),
+                qt = Math.cos((Math.PI * 2 * t) / quilt);
+              y -= T * 0.42 * Math.max(Math.max(qs, 0) ** 10, Math.max(qt, 0) ** 10);
+            }
+            return out.set(s, y, t);
+          }
+          const dx = (Math.sign(s) * ex) / d,
+            dz = ez / d;
+          let o2, down;
+          if (d < arc) {
+            const a = d / R;
+            o2 = R * Math.sin(a);
+            down = R * (1 - Math.cos(a));
+          } else {
+            o2 = R;
+            down = R + (d - arc);
+          }
+          const drop = Math.max(0, down - R),
+            along = ex > 0 && ez > 0 ? Math.atan2(ez, ex) * 1.6 + s * 0.3 : ex > 0 ? t : s;
+          o2 += drop * (0.05 + fold * (0.6 + 0.4 * wob(along * 2.2, drop, 0, seed)) * Math.sin(along * 3.3 + seed + drop * 0.8));
+          if (ex > 0 && ez > 0) o2 += drop * 0.12; // corners swing out a little
+          return out.set(bx + dx * o2, Y - down, bz + dz * o2);
+        };
+        return clothGeo(S, t0, t1, NS, NT, T, map);
+      }
+      // a cloth sheet with thickness: the top skin follows map(s, t), the underside sits T below it,
+      // and a hem joins the two around the border
+      function clothGeo(S, t0, t1, NS, NT, T, map) {
+        const v = new THREE.Vector3(),
+          top = [];
+        for (let j = 0; j <= NT; j++)
+          for (let i = 0; i <= NS; i++) {
+            map(-S / 2 + (S * i) / NS, t0 + ((t1 - t0) * j) / NT, v);
+            top.push(v.x, v.y, v.z);
+          }
+        // top skin normals, then the underside one thickness below and a hem joining them
+        const tg = new THREE.BufferGeometry();
+        tg.setAttribute("position", new THREE.Float32BufferAttribute(top, 3));
+        const ti = [];
+        for (let j = 0; j < NT; j++)
+          for (let i = 0; i < NS; i++) {
+            const a = j * (NS + 1) + i,
+              b = a + 1,
+              c = a + NS + 1,
+              d = c + 1;
+            ti.push(a, c, b, b, c, d);
+          }
+        tg.setIndex(ti);
+        tg.computeVertexNormals();
+        const nTop = tg.attributes.normal.array,
+          nv = top.length / 3,
+          pos = top.slice(),
+          uvs = [],
+          idx = ti.slice();
+        for (let j = 0; j <= NT; j++)
+          for (let i = 0; i <= NS; i++) uvs.push((-S / 2 + (S * i) / NS) / SOFT_UV_FT, (t0 + ((t1 - t0) * j) / NT) / SOFT_UV_FT);
+        for (let k = 0; k < nv; k++) {
+          pos.push(top[k * 3] - nTop[k * 3] * T, top[k * 3 + 1] - nTop[k * 3 + 1] * T, top[k * 3 + 2] - nTop[k * 3 + 2] * T);
+          uvs.push(uvs[k * 2], uvs[k * 2 + 1]);
+        }
+        for (let t = 0; t < ti.length; t += 3) idx.push(nv + ti[t], nv + ti[t + 2], nv + ti[t + 1]);
+        // hem: walk the border of the grid
+        const border = [];
+        for (let i = 0; i <= NS; i++) border.push(i);
+        for (let j = 1; j <= NT; j++) border.push(j * (NS + 1) + NS);
+        for (let i = NS - 1; i >= 0; i--) border.push(NT * (NS + 1) + i);
+        for (let j = NT - 1; j > 0; j--) border.push(j * (NS + 1));
+        const hb = pos.length / 3;
+        let run = 0;
+        for (let k = 0; k <= border.length; k++) {
+          const q = border[k % border.length];
+          if (k > 0) {
+            const pq = border[(k - 1) % border.length];
+            run += Math.hypot(top[q * 3] - top[pq * 3], top[q * 3 + 1] - top[pq * 3 + 1], top[q * 3 + 2] - top[pq * 3 + 2]);
+          }
+          pos.push(top[q * 3], top[q * 3 + 1], top[q * 3 + 2], pos[(nv + q) * 3], pos[(nv + q) * 3 + 1], pos[(nv + q) * 3 + 2]);
+          uvs.push(run / SOFT_UV_FT, 0, run / SOFT_UV_FT, T / SOFT_UV_FT);
+          if (k > 0) {
+            const a = hb + (k - 1) * 2;
+            idx.push(a, a + 2, a + 1, a + 2, a + 3, a + 1);
+          }
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(idx);
+        geo.computeVertexNormals();
+        // the skins keep their own smooth normals (the shared hem would bend them at the edge)
+        const nr = geo.attributes.normal.array;
+        for (let k = 0; k < nv * 3; k++) {
+          nr[k] = nTop[k];
+          nr[nv * 3 + k] = -nTop[k];
+        }
+        return geo;
+      }
+      /* hangGeo: a towel folded over a round bar along X at the origin: `front` ft hang towards +Z,
+         `back` ft towards -Z, with soft folds growing towards the hems. */
+      function hangGeo(w, front, back, { r = 0.05, T = 0.03, fold = 0.05, seed = 1 } = {}) {
+        const arc = (Math.PI / 2) * (r + T),
+          NS = Math.max(8, Math.round((w / 0.08) * SOFT_LOD)),
+          NT = Math.max(16, Math.round(((front + back + 2 * arc) / 0.07) * SOFT_LOD));
+        return clothGeo(w, -back - arc, front + arc, NS, NT, T, (s, t, out) => {
+          const R = r + T,
+            a = Math.abs(t);
+          if (a < arc) {
+            const th = t / R;
+            return out.set(s, R * Math.cos(th), R * Math.sin(th));
+          }
+          const drop = a - arc,
+            sg = Math.sign(t);
+          // folds swing in and out along the width, more towards the hem; the hem sags at the middle
+          const swing = drop * fold * Math.sin(s * 9 + seed + drop * 2) * (0.6 + 0.4 * wob(s * 3, drop, 0, seed));
+          return out.set(s, -drop - 0.02 * Math.cos((s / w) * Math.PI) * drop, sg * (R + swing + drop * 0.03));
+        });
+      }
+      function hangTowel(g, w, front, back, x, y, z, yaw, mat, o) {
+        const m = new THREE.Mesh(hangGeo(w, front, back, o), mat);
+        m.position.set(x, y, z);
+        m.rotation.y = yaw;
+        m.castShadow = m.receiveShadow = true;
+        g.add(m);
+        return m;
+      }
+      function drape(g, o, mat, x = 0, z = 0, yaw = 0) {
+        const m = new THREE.Mesh(drapeGeo(o), mat);
+        m.position.set(x, 0, z);
+        m.rotation.y = yaw;
+        m.castShadow = m.receiveShadow = true;
+        g.add(m);
+        return m;
+      }
+      // tapered round leg from y0 (floor) to y1, optionally splayed outwards by (sx, sz) at the foot
+      function taperLeg(g, x, z, y0, y1, rTop, rBot, mat, sx = 0, sz = 0, seg = 12) {
+        const h = y1 - y0,
+          m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, Math.hypot(h, sx, sz), seg), mat);
+        m.position.set(x + sx / 2, y0 + h / 2, z + sz / 2);
+        m.rotation.set(-Math.atan2(sz, h), 0, Math.atan2(sx, h));
+        g.add(m);
+        return m;
+      }
+
       /* ---------- plants ---------- */
       const LEAF_G = new THREE.SphereGeometry(1, 10, 6),
         BLADE_G = new THREE.ConeGeometry(1, 1, 5);
@@ -2332,60 +2697,57 @@
           throwMat = null,
         } = {},
       ) {
-        const { g, W: w, D } = place(r, facing);
+        const { g, W: w, D } = place(r, facing),
+          seed = Math.floor(r[0] * 7 + r[1] * 3);
         for (const sx of [-1, 1])
           for (const sz of [-1, 1])
-            lbox(
-              g,
-              0.12,
-              0.35,
-              0.12,
-              sx * (w / 2 - 0.3),
-              0.175,
-              sz * (D / 2 - 0.3),
-              L.blackMetal,
-            );
+            taperLeg(g, sx * (w / 2 - 0.3), sz * (D / 2 - 0.3), 0, 0.37, 0.055, 0.035, L.blackMetal);
         const la = arms === "both" || arms === "L",
           ra = arms === "both" || arms === "R",
           aw = 0.55;
         const x0 = -w / 2 + (la ? aw : 0),
           x1 = w / 2 - (ra ? aw : 0),
           sw = x1 - x0;
-        lbox(g, w, 0.75, D, 0, 0.725, 0, mat);
-        if (back) lbox(g, w, 1.6, 0.55, 0, 1.9, -D / 2 + 0.275, mat);
-        if (la) lbox(g, aw, 0.95, D, -w / 2 + aw / 2, 1.575, 0, mat);
-        if (ra) lbox(g, aw, 0.95, D, w / 2 - aw / 2, 1.575, 0, mat);
+        // upholstered frame: base, back and arms
+        soft(g, w, 0.75, D, 0, 0.725, 0, mat, { r: 0.12, crownFront: 0.025, wr: 0.006, seed });
+        if (back) soft(g, w, 1.6, 0.55, 0, 1.9, -D / 2 + 0.275, mat, { r: 0.2, crownBack: 0.03, crownTop: 0.03, wr: 0.008, seed: seed + 1 });
+        if (la) soft(g, aw, 0.95, D, -w / 2 + aw / 2, 1.575, 0, mat, { r: 0.24, crownTop: 0.04, crownSide: 0.02, wr: 0.008, seed: seed + 2 });
+        if (ra) soft(g, aw, 0.95, D, w / 2 - aw / 2, 1.575, 0, mat, { r: 0.24, crownTop: 0.04, crownSide: 0.02, wr: 0.008, seed: seed + 3 });
+        // seat and back cushions: crowned, piped, a little sat-in
         const n = Math.max(1, Math.round(sw / 2.4)),
           cw = sw / n,
-          sd = D - (back ? 0.55 : 0);
+          sd = D - (back ? 0.55 : 0),
+          cz = back ? 0.275 : 0;
         for (let i = 0; i < n; i++) {
-          const cx = x0 + cw * (i + 0.5);
-          lbox(g, cw - 0.06, 0.4, sd - 0.06, cx, 1.3, back ? 0.275 : 0, mat);
+          const cx = x0 + cw * (i + 0.5),
+            s2 = seed + 10 + i * 3;
+          soft(g, cw - 0.05, 0.42, sd - 0.05, cx, 1.31, cz, mat, { r: 0.16, crownTop: 0.07, dip: 0.045, seam: 0.012, wr: 0.012, seed: s2 });
+          piping(g, cw - 0.05, sd - 0.05, 0.16, 1.31 + 0.21 - 0.05, mat, cx, cz);
           if (back) {
-            const b = lbox(g, cw - 0.1, 1.2, 0.5, cx, 2.0, -D / 2 + 0.8, mat);
+            const b = soft(g, cw - 0.09, 1.25, 0.55, cx, 2.02, -D / 2 + 0.8, mat, { r: 0.22, crownFront: 0.12, crownBack: 0.03, seam: 0.012, wr: 0.014, seed: s2 + 1 });
             b.rotation.x = -0.14;
           }
         }
         for (let i = 0; i < pillows; i++) {
           const px = i % 2 ? x1 - 0.75 : x0 + 0.75;
-          const p = lbox(g, 1.25, 1.2, 0.32, px, 2.0, -D / 2 + 1.15, pillowMat);
-          p.rotation.set(-0.25, i % 2 ? 0.25 : -0.25, i % 2 ? 0.1 : -0.1);
+          pillow(g, 1.3, 1.3, 0.42, px, 2.02, -D / 2 + 1.2, -0.25, i % 2 ? 0.25 : -0.25, i % 2 ? 0.1 : -0.1, pillowMat, { chop: 0.35, seed: seed + i });
         }
         if (throwMat)
-          lbox(g, 1.5, 0.06, D * 0.85, x1 - 0.9, 1.53, 0.15, throwMat);
+          // a throw laid on the seat and over its front edge
+          drape(g, { W: 1.5, sides: false, Y: 1.31 + 0.21 + 0.11, zFoot: D / 2 - 0.16, S: 1.5, t0: D / 2 - 1.7, t1: D / 2 + 0.8, R: 0.16, T: 0.05, fold: 0.07, seed }, throwMat, x1 - 0.9, 0, 0.06);
         colliders.push(rc(r, 0, 2.8));
       }
       function loungeChair(cx, cz, facing, s = 2.5, mat = L.boucle) {
-        const g = grp(cx, cz, FACE[facing]);
+        const g = grp(cx, cz, FACE[facing]),
+          seed = Math.floor(cx * 5 + cz * 3);
         for (const a of [-1, 1])
-          for (const b of [-1, 1])
-            lbox(g, 0.07, 0.7, 0.07, a * s * 0.38, 0.35, b * s * 0.36, L.brass);
-        lbox(g, s * 0.92, 0.45, s * 0.86, 0, 0.92, 0.04, mat);
-        lbox(g, s * 0.8, 0.25, s * 0.68, 0, 1.27, 0.12, mat);
-        const b = lbox(g, s * 0.92, 1.7, 0.35, 0, 1.95, -s * 0.36, mat);
+          for (const b of [-1, 1]) taperLeg(g, a * s * 0.34, b * s * 0.32, 0, 0.72, 0.045, 0.028, L.brass, a * 0.06, b * 0.06);
+        soft(g, s * 0.92, 0.45, s * 0.86, 0, 0.92, 0.04, mat, { r: 0.16, crownFront: 0.02, wr: 0.006, seed });
+        soft(g, s * 0.8, 0.28, s * 0.68, 0, 1.27, 0.12, mat, { r: 0.12, crownTop: 0.06, dip: 0.04, seam: 0.01, wr: 0.01, seed: seed + 1 });
+        const b = soft(g, s * 0.92, 1.7, 0.4, 0, 1.95, -s * 0.36, mat, { r: 0.18, crownFront: 0.1, crownBack: 0.02, wr: 0.012, bend: 0.12, seed: seed + 2 });
         b.rotation.x = -0.2;
         for (const a of [-1, 1])
-          lbox(g, 0.26, 0.5, s * 0.8, a * (s * 0.46 - 0.13), 1.4, 0.02, mat);
+          soft(g, 0.28, 0.5, s * 0.8, a * (s * 0.46 - 0.14), 1.4, 0.02, mat, { r: 0.13, crownTop: 0.03, wr: 0.008, seed: seed + 4 + a });
         colliders.push({
           x1: cx - s / 2,
           z1: cz - s / 2,
@@ -2397,16 +2759,17 @@
         return g;
       }
       function diningChair(cx, cz, facing, mat = L.linenFab, collide = true) {
-        const g = grp(cx, cz, FACE[facing]);
-        for (const [a, b] of [
-          [-0.55, -0.5],
-          [0.55, -0.5],
-          [-0.55, 0.55],
-          [0.55, 0.55],
-        ])
-          ubox(g, 0.11, 1.55, 0.11, a, 0.775, b, L.walnut);
-        lbox(g, 1.45, 0.32, 1.45, 0, 1.66, 0, mat);
-        const bk = lbox(g, 1.4, 1.7, 0.28, 0, 2.65, -0.6, mat);
+        const g = grp(cx, cz, FACE[facing]),
+          seed = Math.floor(cx * 7 + cz * 5);
+        // tapered walnut legs; the back pair runs up into the backrest
+        for (const a of [-1, 1]) {
+          taperLeg(g, a * 0.56, 0.52, 0, 1.53, 0.055, 0.036, L.walnut, a * 0.04, 0.05, 10);
+          taperLeg(g, a * 0.56, -0.5, 0, 2.95, 0.05, 0.036, L.walnut, a * 0.04, -0.12, 10);
+        }
+        ubox(g, 1.3, 0.13, 1.16, 0, 1.46, 0.02, L.walnut); // seat rail
+        soft(g, 1.46, 0.26, 1.42, 0, 1.66, 0.02, mat, { r: 0.11, crownTop: 0.05, dip: 0.02, seam: 0.01, wr: 0.008, seed });
+        piping(g, 1.46, 1.42, 0.11, 1.66 + 0.13 - 0.033, mat, 0, 0.02, 0.018);
+        const bk = soft(g, 1.38, 1.45, 0.24, 0, 2.64, -0.6, mat, { r: 0.1, crownFront: 0.05, crownBack: 0.02, wr: 0.008, bend: 0.14, seed: seed + 1 });
         bk.rotation.x = -0.1;
         if (collide)
           colliders.push({
@@ -2421,32 +2784,29 @@
       function barStool(cx, cz, facing) {
         const g = grp(cx, cz, FACE[facing]);
         for (const [a, b] of [
-          [-0.35, -0.35],
-          [0.35, -0.35],
-          [-0.35, 0.35],
-          [0.35, 0.35],
+          [-0.3, -0.3],
+          [0.3, -0.3],
+          [-0.3, 0.3],
+          [0.3, 0.3],
         ])
-          lbox(g, 0.06, 2.1, 0.06, a, 1.05, b, L.brass);
-        const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(0.5, 0.025, 6, 24),
-          L.brass,
-        );
+          taperLeg(g, a, b, 0, 2.12, 0.03, 0.022, L.brass, a * 0.26, b * 0.26, 10);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.49, 0.024, 8, 40), L.brass);
         ring.rotation.x = Math.PI / 2;
         ring.position.y = 0.8;
         g.add(ring);
-        lcyl(g, 0.55, 0.52, 0.22, 0, 2.2, 0, L.leather, 24);
-        lbox(g, 1.0, 0.55, 0.14, 0, 2.65, -0.48, L.leather);
+        soft(g, 1.05, 0.24, 1.0, 0, 2.22, 0, L.leather, { r: 0.1, crownTop: 0.03, dip: 0.05, seam: 0.008, wr: 0.006 });
+        piping(g, 1.05, 1.0, 0.1, 2.22 + 0.12 - 0.03, L.leather, 0, 0, 0.016);
+        soft(g, 1.0, 0.5, 0.13, 0, 2.7, -0.46, L.leather, { r: 0.06, crownFront: 0.02, wr: 0.004, bend: 0.14 });
       }
       function bench(r, mat) {
-        const [x1, z1, x2, z2] = r;
-        for (const [a, b] of [
-          [x1 + 0.1, z1 + 0.1],
-          [x2 - 0.18, z1 + 0.1],
-          [x1 + 0.1, z2 - 0.18],
-          [x2 - 0.18, z2 - 0.18],
-        ])
-          boxMesh(a, b, a + 0.08, b + 0.08, 0, 1.15, L.brass);
-        boxMesh(x1, z1, x2, z2, 1.15, 1.6, mat);
+        const [x1, z1, x2, z2] = r,
+          w = x2 - x1,
+          d = z2 - z1,
+          g = grp((x1 + x2) / 2, (z1 + z2) / 2);
+        for (const a of [-1, 1])
+          for (const b of [-1, 1]) taperLeg(g, a * (w / 2 - 0.14), b * (d / 2 - 0.14), 0, 1.17, 0.04, 0.03, L.brass);
+        soft(g, w, 0.45, d, 0, 1.375, 0, mat, { r: 0.12, crownTop: 0.05, seam: 0.01, wr: 0.008, seed: Math.floor(x1 * 3 + z1) });
+        piping(g, w, d, 0.12, 1.6 - 0.036, mat);
         colliders.push(rc(r, 0, 1.6));
       }
       function coffeeRound(cx, cz, rad, h, top = L.marble) {
@@ -2483,6 +2843,205 @@
       const JAR_COLS = [0xe9e2d3, 0xc8a978, 0xd9d4cc, 0x8f7a5e, 0xf2efe8].map(
         (c) => new THREE.Color(c),
       );
+      /* Book spines: one canvas atlas of 63 printed spines (cloth hardbacks with foil titles,
+         paperbacks, art books, leather with raised bands) plus a page-edge tile. Each book picks a
+         spine; its covers take the spine's colour and its top and bottom show the pages. */
+      const BOOK_ATLAS = { cols: 32, rows: 2, cw: 64, ch: 512, swatch: 16 };
+      const BOOK_WORDS = {
+        title: [
+          "THE QUIET HOUSE", "MONSOON", "STONE & LIGHT", "ON BUILDING", "RIVERS", "HILL STATIONS", "THE GARDEN YEAR",
+          "NOTES", "ATLAS OF HILLS", "INTERIORS", "COLLECTED ESSAYS", "TEA", "SLOW TRAVEL", "POEMS", "THE ART OF CRAFT",
+          "FORM", "CITY OF LAKES", "LETTERS", "PATTERNS", "WOOD", "A SHORT HISTORY", "COURTYARDS", "THE LONG ROAD",
+          "LIGHT", "MATERIALS", "SPICE ROUTES", "THE ORCHARD", "TEXTILES", "WINTER", "ARCHITECTURE", "COLOUR",
+          "SEASONS", "THE RIVER BANK", "MOUNTAINS", "STORIES", "DESIGN", "FIELD NOTES", "THE OLD BAZAAR",
+        ],
+        author: ["A. MEHRA", "R. IYER", "S. KAPOOR", "J. WREN", "L. HALE", "M. ROSS", "N. RAO", "P. SEN", "D. MORROW", "K. BOSE", "E. LANE", "V. NAIR"],
+        cloth: ["#1f2a44", "#5e2328", "#2f3b2c", "#1c1c1e", "#6b4a2b", "#3d4552", "#7a2e1f", "#24403f", "#4a3b55", "#8a6a3a"],
+        paper: ["#efe8da", "#f6f3ec", "#e9d8b8", "#d96b3b", "#2f6f73", "#e7c24a", "#c9d3cf", "#b33a3a", "#f1e3c8", "#9db5c9", "#ffffff"],
+        leather: ["#5a3420", "#6f3d22", "#3e2418", "#7c4a2c"],
+      };
+      function makeBookAtlas() {
+        const A = BOOK_ATLAS,
+          scale = SOFT_LOD < 1 ? 0.5 : 1,
+          c = document.createElement("canvas");
+        c.width = A.cols * A.cw * scale;
+        c.height = A.rows * A.ch * scale;
+        const g = c.getContext("2d"),
+          rnd = rng(77);
+        g.scale(scale, scale);
+        const pick = (a) => a[Math.floor(rnd() * a.length)];
+        const foil = (y, w, col) => {
+          g.fillStyle = col;
+          g.fillRect(6, y, w - 12, 3);
+        };
+        for (let k = 0; k < A.cols * A.rows; k++) {
+          const x0 = (k % A.cols) * A.cw,
+            y0 = Math.floor(k / A.cols) * A.ch,
+            W = A.cw,
+            H = A.ch;
+          g.save();
+          g.translate(x0, y0);
+          g.beginPath();
+          g.rect(0, 0, W, H);
+          g.clip();
+          if (k === A.cols * A.rows - 1) {
+            // page edges: warm paper with fine lines
+            g.fillStyle = "#efe6d2";
+            g.fillRect(0, 0, W, H);
+            for (let y = 0; y < H; y += 2) {
+              g.fillStyle = `rgba(120,100,70,${0.05 + rnd() * 0.08})`;
+              g.fillRect(0, y, W, 1);
+            }
+            g.restore();
+            continue;
+          }
+          const kind = rnd(),
+            sh = H - A.swatch; // printed spine height; the swatch below is the cover colour
+          let bg, ink, accent;
+          if (kind < 0.4) {
+            bg = pick(BOOK_WORDS.cloth);
+            ink = rnd() < 0.7 ? "#d8b46a" : "#d9d9d6";
+          } else if (kind < 0.78) {
+            bg = pick(BOOK_WORDS.paper);
+            ink = ["#ffffff", "#f6f3ec", "#efe8da", "#e7c24a", "#c9d3cf", "#f1e3c8", "#9db5c9", "#e9d8b8"].includes(bg) ? pick(["#1d1d1f", "#3a2c24", "#7a2e1f", "#1f2a44"]) : "#f8f4ec";
+            accent = pick(["#d96b3b", "#2f6f73", "#1f2a44", "#b33a3a", "#e7c24a", "#1d1d1f"]);
+          } else if (kind < 0.9) {
+            bg = "#f4f1ea";
+            ink = "#1d1d1f";
+            accent = pick(["#d96b3b", "#2f6f73", "#e7c24a", "#b33a3a", "#3d4552"]);
+          } else {
+            bg = pick(BOOK_WORDS.leather);
+            ink = "#d8b46a";
+          }
+          g.fillStyle = bg;
+          g.fillRect(0, 0, W, H);
+          // cloth weave / paper grain
+          for (let i = 0; i < 260; i++) {
+            g.fillStyle = rnd() < 0.5 ? "rgba(255,255,255,0.05)" : "rgba(0,0,0,0.06)";
+            g.fillRect(rnd() * W, rnd() * sh, 1 + rnd() * 2, 1 + rnd() * 3);
+          }
+          if (kind >= 0.4 && kind < 0.78 && rnd() < 0.6) {
+            g.fillStyle = accent;
+            const by = rnd() < 0.5 ? sh * (0.1 + rnd() * 0.1) : sh * (0.62 + rnd() * 0.12);
+            g.fillRect(0, by, W, sh * (0.12 + rnd() * 0.1));
+          }
+          if (kind >= 0.78 && kind < 0.9) {
+            g.fillStyle = accent;
+            g.fillRect(0, 0, W, sh * 0.55);
+          }
+          if (kind >= 0.9) {
+            // raised bands with a highlight above and a shadow below
+            for (const f of [0.12, 0.27, 0.73, 0.88]) {
+              const y = sh * f;
+              g.fillStyle = "rgba(0,0,0,0.35)";
+              g.fillRect(0, y + 4, W, 4);
+              g.fillStyle = "rgba(255,230,190,0.22)";
+              g.fillRect(0, y - 2, W, 5);
+            }
+            g.fillStyle = "#2a1a12";
+            g.fillRect(4, sh * 0.32, W - 8, sh * 0.36);
+          }
+          if (kind < 0.4) {
+            foil(sh * 0.05, W, ink);
+            foil(sh * 0.065, W, ink);
+            foil(sh * 0.93, W, ink);
+            foil(sh * 0.945, W, ink);
+          }
+          // title (reads top to bottom) and author
+          const title = pick(BOOK_WORDS.title),
+            author = pick(BOOK_WORDS.author),
+            serif = rnd() < 0.55;
+          g.save();
+          g.translate(W / 2, kind >= 0.78 && kind < 0.9 ? sh * 0.6 : sh * 0.1);
+          g.rotate(Math.PI / 2);
+          g.fillStyle = kind >= 0.78 && kind < 0.9 ? "#1d1d1f" : ink;
+          let size = kind >= 0.78 && kind < 0.9 ? 30 : 24 + rnd() * 10;
+          g.font = `${serif ? "600" : "700"} ${size}px ${serif ? "Georgia, 'Times New Roman', serif" : "'Helvetica Neue', Arial, sans-serif"}`;
+          const room = (kind >= 0.78 && kind < 0.9 ? sh * 0.36 : sh * 0.58),
+            tw = g.measureText(title).width;
+          if (tw > room) g.scale(room / tw, 1);
+          g.textBaseline = "middle";
+          g.fillText(title, 0, 0);
+          g.restore();
+          g.save();
+          g.translate(W / 2, sh * 0.74);
+          g.rotate(Math.PI / 2);
+          g.fillStyle = kind >= 0.78 && kind < 0.9 ? "#1d1d1f" : ink;
+          g.globalAlpha = 0.85;
+          g.font = `500 15px ${serif ? "Georgia, serif" : "Arial, sans-serif"}`;
+          g.textBaseline = "middle";
+          g.fillText(author, 0, 0);
+          g.restore();
+          // publisher mark
+          if (kind >= 0.4 && kind < 0.9) {
+            g.fillStyle = kind < 0.78 ? ink : accent;
+            g.globalAlpha = 0.9;
+            if (rnd() < 0.5) g.fillRect(W / 2 - 8, sh * 0.93 - 8, 16, 16);
+            else {
+              g.beginPath();
+              g.arc(W / 2, sh * 0.93, 8, 0, Math.PI * 2);
+              g.fill();
+            }
+            g.globalAlpha = 1;
+          }
+          // the spine is rounded: darker towards both edges; a little wear at the head and tail
+          const grd = g.createLinearGradient(0, 0, W, 0);
+          grd.addColorStop(0, "rgba(0,0,0,0.38)");
+          grd.addColorStop(0.18, "rgba(0,0,0,0.06)");
+          grd.addColorStop(0.5, "rgba(255,255,255,0.05)");
+          grd.addColorStop(0.82, "rgba(0,0,0,0.06)");
+          grd.addColorStop(1, "rgba(0,0,0,0.38)");
+          g.fillStyle = grd;
+          g.fillRect(0, 0, W, sh);
+          g.fillStyle = "rgba(255,255,255,0.08)";
+          g.fillRect(0, 0, W, 3);
+          g.fillRect(0, sh - 3, W, 3);
+          // cover swatch
+          g.fillStyle = bg;
+          g.fillRect(0, sh, W, A.swatch);
+          g.restore();
+        }
+        const t = new THREE.CanvasTexture(c);
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.anisotropy = 8;
+        return t;
+      }
+      // unit book: spine on +Z, covers on +-X, pages on +-Y; bookFace marks the page faces
+      const BOOK_SPINE_G = (() => {
+        const g = new THREE.BoxGeometry(1, 1, 1),
+          uv = g.attributes.uv,
+          A = BOOK_ATLAS,
+          face = new Float32Array(uv.count);
+        for (let i = 0; i < uv.count; i++) {
+          const f = Math.floor(i / 4), // +x, -x, +y, -y, +z, -z
+            u = uv.getX(i),
+            v = uv.getY(i);
+          if (f === 4) uv.setXY(i, u, A.swatch / A.ch + v * (1 - A.swatch / A.ch));
+          else if (f === 2 || f === 3) face[i] = 1;
+          else uv.setXY(i, 0.15 + u * 0.7, (2 + v * (A.swatch - 4)) / A.ch);
+        }
+        g.setAttribute("bookFace", new THREE.BufferAttribute(face, 1));
+        return g;
+      })();
+      let BOOK_MAT = null;
+      function bookMaterial() {
+        if (BOOK_MAT) return BOOK_MAT;
+        const A = BOOK_ATLAS;
+        BOOK_MAT = new THREE.MeshStandardMaterial({ map: makeBookAtlas(), roughness: 0.78 });
+        BOOK_MAT.defines = { BOOK_ATLAS: "" };
+        BOOK_MAT.onBeforeCompile = (sh) => {
+          sh.vertexShader = sh.vertexShader
+            .replace("#include <common>", "#include <common>\nattribute vec2 bookCell;\nattribute float bookFace;")
+            .replace(
+              "#include <uv_vertex>",
+              `#include <uv_vertex>
+              vMapUv = bookFace > 0.5
+                ? (vec2(${A.cols - 1}.0, 0.0) + uv) * vec2(${(1 / A.cols).toFixed(6)}, ${(1 / A.rows).toFixed(6)})
+                : (bookCell + uv) * vec2(${(1 / A.cols).toFixed(6)}, ${(1 / A.rows).toFixed(6)});`,
+            );
+        };
+        return BOOK_MAT;
+      }
       function bookshelf(r, facing, h = 7.6, shelves = 5, mode = "books") {
         const { g, W: w, D } = place(r, facing),
           t = 0.1,
@@ -2527,12 +3086,13 @@
                 } else
                   for (let q = 0; q < 3; q++)
                     items.push([
-                      x + 0.35,
+                      x + 0.35 + (rnd() - 0.5) * 0.06,
                       sy + 0.05 + q * 0.1,
                       0,
-                      0.65,
                       0.09,
+                      0.6 + rnd() * 0.1,
                       0.5,
+                      Math.PI / 2,
                     ]);
                 x += 0.75;
                 continue;
@@ -2545,15 +3105,25 @@
               while (n-- > 0 && x < xe - 0.12) {
                 const bw = 0.09 + rnd() * 0.12,
                   bh = Math.min(gap - 0.2, 0.7 + rnd() * 0.35),
-                  bd = Math.min(D - 0.15, 0.55 + rnd() * 0.2);
-                items.push([
-                  x + bw / 2,
-                  sy + bh / 2,
-                  -D / 2 + 0.08 + bd / 2,
-                  bw,
-                  bh,
-                  bd,
-                ]);
+                  bd = Math.min(D - 0.15, 0.55 + rnd() * 0.2),
+                  zc = -D / 2 + 0.08 + bd / 2;
+                const a = 0.12 + rnd() * 0.16;
+                if (mode === "books" && n === 0 && rnd() < 0.45 && x + bh * Math.sin(a) + bw * Math.cos(a) < xe) {
+                  // the last book of a run leans back on its neighbour, pivoting on its bottom-left edge
+                  const px = x + bh * Math.sin(a);
+                  items.push([
+                    px + (bw / 2) * Math.cos(a) - (bh / 2) * Math.sin(a),
+                    sy + (bw / 2) * Math.sin(a) + (bh / 2) * Math.cos(a),
+                    zc,
+                    bw,
+                    bh,
+                    bd,
+                    a,
+                  ]);
+                  x = px + bw * Math.cos(a) + 0.005;
+                  break;
+                }
+                items.push([x + bw / 2, sy + bh / 2, zc, bw, bh, bd]);
                 x += bw + 0.005;
               }
               x += 0.05;
@@ -2573,23 +3143,27 @@
             }
           }
         }
-        const inst = new THREE.InstancedMesh(
-            BOOK_G,
-            L.book,
-            Math.max(1, items.length),
-          ),
+        const books = mode === "books",
+          geo = books ? BOOK_SPINE_G.clone() : BOOK_G,
+          inst = new THREE.InstancedMesh(geo, books ? bookMaterial() : L.book, Math.max(1, items.length)),
           m4 = new THREE.Matrix4(),
-          q = new THREE.Quaternion();
-        const cols = mode === "books" ? BOOK_COLS : JAR_COLS;
+          q = new THREE.Quaternion(),
+          zAxis = new THREE.Vector3(0, 0, 1),
+          cells = new Float32Array(Math.max(1, items.length) * 2),
+          tint = new THREE.Color();
+        const A = BOOK_ATLAS;
         items.forEach((it, i) => {
-          m4.compose(
-            new THREE.Vector3(it[0], it[1], it[2]),
-            q,
-            new THREE.Vector3(it[3], it[4], it[5]),
-          );
+          q.setFromAxisAngle(zAxis, it[6] || 0);
+          m4.compose(new THREE.Vector3(it[0], it[1], it[2]), q, new THREE.Vector3(it[3], it[4], it[5]));
           inst.setMatrixAt(i, m4);
-          inst.setColorAt(i, cols[Math.floor(rnd() * cols.length)]);
+          if (books) {
+            const k = Math.floor(rnd() * (A.cols * A.rows - 1));
+            cells[i * 2] = k % A.cols;
+            cells[i * 2 + 1] = A.rows - 1 - Math.floor(k / A.cols); // canvas rows run top-down, UVs bottom-up
+            inst.setColorAt(i, tint.setScalar(0.88 + rnd() * 0.12)); // a little variation in age and wear
+          } else inst.setColorAt(i, JAR_COLS[Math.floor(rnd() * JAR_COLS.length)]);
         });
+        if (books) geo.setAttribute("bookCell", new THREE.InstancedBufferAttribute(cells, 2));
         inst.count = items.length;
         g.add(inst);
         colliders.push(rc(r, 0, h));
@@ -2631,65 +3205,137 @@
       }
 
       /* ---------- beds ---------- */
-      function luxBed(r, facing, duvet, throwMat, headMat) {
+      function luxBed(r, facing, duvet, throwMat, headMat, { lumbar = true } = {}) {
         const { g, W: w, D } = place(r, facing),
-          hw = w + 0.6;
-        lbox(g, hw, 4.6, 0.35, 0, 2.3, -D / 2 + 0.175, headMat);
-        const seam = new THREE.MeshStandardMaterial({
-          color: headMat.color.clone().multiplyScalar(0.6),
-          roughness: 1,
-        });
-        for (let i = 1; i < 8; i++)
-          lbox(
-            g,
-            0.04,
-            4.3,
-            0.02,
-            -hw / 2 + (hw * i) / 8,
-            2.35,
-            -D / 2 + 0.36,
-            seam,
-          );
+          hw = w + 0.6,
+          seed = Math.floor(r[0] * 11 + r[1] * 5);
+        // upholstered headboard: vertical channels on a backing panel
+        soft(g, hw, 4.6, 0.22, 0, 2.3, -D / 2 + 0.11, headMat, { r: 0.08, wr: 0.004, seed });
+        const nCh = Math.max(6, Math.round(hw / 0.7)),
+          chW = (hw - 0.16) / nCh;
+        for (let i = 0; i < nCh; i++)
+          soft(g, chW + 0.01, 4.25, 0.22, -hw / 2 + 0.08 + chW * (i + 0.5), 2.36, -D / 2 + 0.3, headMat, { r: 0.1, crownFront: 0.06, wr: 0.006, seed: seed + i });
+        // walnut base on a recessed plinth
         ubox(g, w, 0.9, D - 0.35, 0, 0.6, 0.175, L.walnut);
         lbox(g, w - 0.6, 0.15, D - 0.9, 0, 0.075, 0.2, L.blackMetal);
-        lbox(g, w - 0.2, 0.75, D - 0.6, 0, 1.42, 0.25, F.linen);
-        lbox(
-          g,
-          w + 0.02,
-          0.16,
-          (D - 0.6) * 0.68,
-          0,
-          1.86,
-          0.25 + (D - 0.6) * 0.16,
-          duvet,
-        );
-        lbox(g, w + 0.12, 0.1, 1.2, 0, 1.98, D / 2 - 0.95, throwMat);
+        // mattress in a fitted sheet
+        const mw = w - 0.2,
+          md = D - 0.6,
+          mz = 0.25,
+          mTop = 1.8,
+          foot = mz + md / 2;
+        soft(g, mw, 0.75, md, 0, mTop - 0.375, mz, F.linen, { r: 0.14, crownTop: 0.02, seam: 0.012, wr: 0.006, seed: seed + 20 });
+        // quilted duvet: rolls over the sides and foot and hangs in folds
+        const dT = 0.14,
+          dTop = mTop + dT,
+          dStart = -D / 2 + 1.75; // starts under the pillows
+        drape(g, { W: mw, Y: dTop, zFoot: foot, S: mw + 2.8, t0: dStart, t1: foot + 1.2, R: 0.12 + dT, T: dT, quilt: 1.1, fold: 0.06, seed }, duvet);
+        // top sheet folded back over it
+        drape(g, { W: mw + 0.02, Y: dTop + 0.05, zFoot: foot, S: mw + 1.9, t0: dStart - 0.05, t1: dStart + 0.75, R: 0.18 + dT, T: 0.05, fold: 0.05, seed: seed + 3 }, F.linen);
+        // throw across the foot
+        if (throwMat)
+          drape(g, { W: mw + 0.1, Y: dTop + 0.07, zFoot: foot + 0.02, S: mw + 0.9, t0: foot - 1.6, t1: foot + 0.7, R: 0.28 + dT, T: 0.05, fold: 0.08, seed: seed + 5 }, throwMat, 0, 0, 0.03);
+        // euro shams against the headboard, sleeping pillows in front of them, a lumbar cushion
         for (const s of [-1, 1]) {
-          const e = lbox(
-            g,
-            w / 2 - 0.3,
-            1.5,
-            0.4,
-            (s * w) / 4,
-            2.55,
-            -D / 2 + 0.65,
-            L.linenFab,
-          );
-          e.rotation.x = -0.2;
-          lbox(
-            g,
-            w / 2 - 0.45,
-            0.45,
-            1.1,
-            (s * w) / 4,
-            2.05,
-            -D / 2 + 1.35,
-            F.linen,
-          );
+          pillow(g, w / 2 - 0.3, 1.5, 0.5, (s * w) / 4, 2.62, -D / 2 + 0.75, -0.2, 0, 0, L.linenFab, { corner: 0.05, seed: seed + 7 + s });
+          pillow(g, w / 2 - 0.45, 1.15, 0.58, (s * w) / 4, 2.22, -D / 2 + 1.27, -1.15, 0, s * 0.03, F.linen, { corner: 0.06, seed: seed + 9 + s });
         }
-        const lum = lbox(g, w * 0.4, 0.6, 0.3, 0, 2.2, -D / 2 + 1.75, throwMat);
-        lum.rotation.x = -0.2;
+        if (lumbar) pillow(g, w * 0.4, 0.65, 0.3, 0, 2.2, -D / 2 + 1.72, -0.35, 0, 0, throwMat, { corner: 0.06, seed });
         colliders.push(rc(r, 0, 2.2));
+      }
+
+      /* ---------- reflection probes per room (filled in by refreshMirrors) ---------- */
+      const GLASS_PLANES = [],
+        ROOM_PROBES = new Map(), // room rect key -> { rect, mats, local, rt, cam, done }
+        LOCAL_ENV = []; // glossy surfaces indoors that reflect their room, not the sky
+      // the room rect (not an open balcony or terrace) that contains a point, if any
+      function rectAt(x, z) {
+        for (const room of ROOMS) {
+          if (room.open) continue;
+          for (const r of room.r) if (x > r[0] && x < r[2] && z > r[1] && z < r[3]) return r;
+        }
+        return null;
+      }
+      function roomProbe(rect) {
+        const key = rect.join();
+        if (!ROOM_PROBES.has(key)) ROOM_PROBES.set(key, { rect, mats: [], local: [] });
+        return ROOM_PROBES.get(key);
+      }
+      // register a material (used at x, z) to reflect its room's probe once the probes exist
+      function localReflect(mat, x, z) {
+        const r = rectAt(x, z);
+        if (!r) return;
+        mat.userData.noBake = true; // the probe already carries the room's light; no extra indoor dimming
+        roomProbe(r).local.push(mat);
+      }
+      /* ---------- fittings and toiletries: taps, basins, bottles, towels ---------- */
+      const FIT = {
+        steel: std(0x8f9294, 0.5, 1),
+        amber: std(0x7a4320, 0.12),
+        bottleSage: std(0x8f9c86, 0.55),
+        bottleCream: std(0xe9e2d4, 0.5),
+        bottleCharcoal: std(0x3b3936, 0.5),
+        oil: std(0x4f5a22, 0.12),
+        brush1: std(0xd9d3c7, 0.6),
+        brush2: std(0x6f8f8a, 0.6),
+        wax: std(0xf1eadc, 0.7),
+      };
+      function lathe(g, profile, x, y, z, mat, seg = 28) {
+        const m = new THREE.Mesh(new THREE.LatheGeometry(profile.map(([r, h]) => new THREE.Vector2(r, h)), Math.round(seg * SOFT_LOD)), mat);
+        m.position.set(x, y, z);
+        m.castShadow = m.receiveShadow = true;
+        g.add(m);
+        return m;
+      }
+      function tube(g, pts, rad, mat, seg = 24) {
+        const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, "centripetal"),
+          m = new THREE.Mesh(new THREE.TubeGeometry(curve, seg, rad, 10), mat);
+        m.castShadow = true;
+        g.add(m);
+        return m;
+      }
+      // a thin-walled vessel basin on a counter (closed profile: outside up, inside down)
+      function vessel(g, x, y, z, r, h, mat) {
+        return lathe(g, [[0, 0], [r * 0.5, 0], [r * 0.8, h * 0.12], [r * 0.97, h * 0.5], [r, h], [r * 0.93, h], [r * 0.88, h * 0.55], [r * 0.7, h * 0.25], [r * 0.15, h * 0.18], [0, h * 0.18]], x, y, z, mat, 40);
+      }
+      // wall-mounted spout and lever in a local frame whose -Z is the wall at z0
+      function wallSpout(g, x, y, z0, reach = 0.5, mat = L.brass) {
+        const plate = lcyl(g, 0.09, 0.09, 0.03, x, y, z0 + 0.015, mat, 20);
+        plate.rotation.x = Math.PI / 2;
+        tube(g, [[x, y, z0], [x, y, z0 + reach * 0.7], [x, y - 0.05, z0 + reach * 0.95], [x, y - 0.12, z0 + reach]], 0.032, mat);
+        lcyl(g, 0.07, 0.07, 0.03, x, y + 0.32, z0 + 0.015, mat, 20).rotation.x = Math.PI / 2;
+        const lv = lcyl(g, 0.035, 0.035, 0.2, x, y + 0.32, z0 + 0.1, mat, 12);
+        lv.rotation.x = Math.PI / 2;
+        lbox(g, 0.03, 0.03, 0.22, x, y + 0.32, z0 + 0.28, mat).rotation.x = -0.25;
+      }
+      function pumpBottle(g, x, y, z, mat = FIT.amber, h = 0.42, r = 0.1) {
+        lathe(g, [[0, 0], [r, 0.01], [r, h * 0.78], [r * 0.45, h * 0.9], [r * 0.35, h], [0, h]], x, y, z, mat);
+        lcyl(g, 0.035, 0.04, 0.12, x, y + h + 0.06, z, L.brass, 12);
+        lbox(g, 0.025, 0.025, 0.14, x, y + h + 0.11, z + 0.06, L.brass);
+      }
+      function bottle(g, x, y, z, h, r, mat, cap = L.brass) {
+        lathe(g, [[0, 0], [r, 0.01], [r, h * 0.72], [r * 0.4, h * 0.86], [r * 0.32, h * 0.97], [0, h * 0.97]], x, y, z, mat);
+        lcyl(g, r * 0.36, r * 0.36, h * 0.08, x, y + h, z, cap, 12);
+      }
+      function tumbler(g, x, y, z, brushes = true) {
+        lathe(g, [[0, 0], [0.09, 0], [0.1, 0.3], [0.085, 0.3], [0.078, 0.03], [0, 0.03]], x, y, z, L.ceramicDark);
+        if (!brushes) return;
+        for (const [dx, tilt, m] of [[-0.025, 0.22, FIT.brush1], [0.03, -0.18, FIT.brush2]]) {
+          const b = lbox(g, 0.025, 0.66, 0.018, x + dx, y + 0.36, z, m);
+          b.rotation.z = tilt;
+        }
+      }
+      // a neat stack of folded towels, a little uneven
+      function foldedTowels(g, x, y, z, w, d, n, mat, yaw = 0, seed = 1) {
+        const rnd = rng(seed * 31 + 7);
+        for (let i = 0; i < n; i++) {
+          const t = soft(g, w, 0.1, d, x + (rnd() - 0.5) * 0.04, y + 0.05 + i * 0.095, z + (rnd() - 0.5) * 0.04, mat, { r: 0.045, crownTop: 0.012, seam: 0.006, wr: 0.004, seed: seed + i });
+          t.rotation.y = yaw + (rnd() - 0.5) * 0.08;
+        }
+      }
+      function candle(g, x, y, z) {
+        lathe(g, [[0, 0], [0.12, 0], [0.12, 0.3], [0.105, 0.3], [0, 0.28]], x, y, z, L.ceramicDark);
+        lcyl(g, 0.1, 0.1, 0.02, x, y + 0.27, z, FIT.wax, 16);
       }
 
       /* ---------- bathrooms ---------- */
@@ -2765,14 +3411,21 @@
         const { g, W: w, D } = place(r, facing);
         ubox(g, w, 1.3, D - 0.1, 0, 1.75, -0.05, L.walnut);
         ubox(g, w + 0.04, 0.16, D, 0, 2.48, 0, L.marble);
+        const top = 2.56;
         for (let i = 0; i < n; i++) {
           const x = -w / 2 + (w * (i + 0.5)) / n,
             mw = Math.min(2.6, w / n - 0.4);
-          lcyl(g, 0.55, 0.38, 0.42, x, 2.77, 0.1, L.ceramic, 28);
-          lcyl(g, 0.035, 0.035, 0.75, x, 2.93, -D / 2 + 0.22, L.brass);
-          lbox(g, 0.06, 0.06, 0.42, x, 3.28, -D / 2 + 0.41, L.brass);
+          vessel(g, x, top, 0.1, 0.56, 0.42, L.ceramic);
+          wallSpout(g, x, 3.32, -D / 2 + 0.1, 0.55);
           lbox(g, mw + 0.14, 3.14, 0.03, x, 5.3, -D / 2 + 0.035, L.glow);
           lbox(g, mw, 3.0, 0.05, x, 5.3, -D / 2 + 0.08, L.mirror);
+          pumpBottle(g, x + 0.82, top, -D / 2 + 0.38, i ? FIT.bottleSage : FIT.amber);
+          if (i === 0) tumbler(g, x + (n === 1 ? 1.2 : -0.85), top, -D / 2 + 0.36);
+        }
+        if (n === 1) foldedTowels(g, -w / 2 + 0.5, top, 0.05, 0.75, 0.6, 3, L.oatFab, 0, 3);
+        else {
+          foldedTowels(g, 0, top, 0.08, 0.7, 0.55, 2, L.linenFab, 0, 5);
+          candle(g, 0, top + 0.2, -D / 2 + 0.35);
         }
         colliders.push(rc(r, 0, 2.6));
       }
@@ -2785,7 +3438,8 @@
           lbox(inr, 0.05, 5, 0.05, s * 0.6, 2.5, 0, L.brass);
         for (let i = 1; i <= 5; i++)
           lbox(inr, 1.2, 0.04, 0.04, 0, i * 0.9, 0, L.brass);
-        lbox(inr, 1.0, 1.4, 0.06, 0, 3.0, 0.04, towel);
+        hangTowel(inr, 1.0, 1.5, 0.95, 0, 3.6, 0, 0, towel, { r: 0.025, T: 0.035, fold: 0.05, seed: Math.floor(cx * 3) });
+        hangTowel(inr, 0.8, 0.9, 0.6, 0, 1.8, 0, 0, L.oatFab, { r: 0.025, T: 0.03, fold: 0.04, seed: Math.floor(cz * 3) });
       }
 
       /* =====================================================================
@@ -2865,7 +3519,7 @@
       softRug([14.6, 6.2, 18.2, 9.0], "border", "#c9a46a", "#8c3b2a", 33);
 
       // ---- Bedroom 2 (rear right) ----
-      luxBed([23.6, 8.9, 30.5, 15.4], "W", L.duvetSage, L.throwOat, L.linenFab);
+      luxBed([23.6, 8.9, 30.5, 15.4], "W", L.duvetSage, L.throwOat, L.linenFab, { lumbar: false }); // the throw pillows model sits there
       nightstand([28.6, 7.2, 30.12, 8.6]);
       nightstand([28.6, 15.7, 30.12, 17.1]);
       mediaConsole([19.5, 8.4, 20.75, 12.9], "E");
@@ -2882,6 +3536,14 @@
       floatingVanity([8.05, 21.6, 9.75, 25.0], "W", 1);
       ovalTub([3.4, 25.45, 7.6, 27.95]);
       towelLadder(0.6, 24.2, "E");
+      {
+        // teak stool by the tub with towels and a candle
+        const g = grp(8.3, 26.6);
+        for (const a of [-1, 1]) for (const b of [-1, 1]) taperLeg(g, a * 0.38, b * 0.3, 0, 1.45, 0.04, 0.035, L.teak);
+        ubox(g, 1.0, 0.1, 0.8, 0, 1.5, 0, L.teak);
+        foldedTowels(g, -0.15, 1.55, 0, 0.6, 0.55, 3, L.boucle, 0.1, 13);
+        candle(g, 0.3, 1.55, 0.1);
+      }
       plant(9.15, 27.5, "snake", 0.6, 0, L.potBlack);
       softRug([4.3, 24.0, 6.7, 25.2], "stripe", "#efe9df", "#b9a78c", 37);
 
@@ -2975,8 +3637,30 @@
       }
       kRun([23.2, 23.625, 30.5, 25.5]);
       uvBox(23.15, 23.625, 30.5, 25.6, 2.75, 2.9, L.marble);
-      kRun([28.5, 25.5, 30.5, 35.625]);
-      uvBox(28.4, 25.6, 30.5, 35.625, 2.75, 2.9, L.marble);
+      // the right-hand run is cut around an undermount sink (opening x 28.85-30.2, z 33.8-35.3)
+      kRun([28.5, 25.5, 30.5, 33.75]);
+      kRun([28.5, 35.35, 30.5, 35.625]);
+      uvBox(28.5, 33.75, 30.5, 35.35, 0.35, 2.15, L.walnut); // sink cabinet, lowered under the bowl
+      boxMesh(28.5, 33.75, 30.5, 35.35, 0, 0.35, L.blackMetal);
+      uvBox(28.5, 33.75, 28.62, 35.35, 2.15, 2.75, L.walnut); // its top rail
+      colliders.push({ x1: 28.5, z1: 33.75, x2: 30.5, z2: 35.35, y1: 0, y2: 2.9 });
+      uvBox(28.4, 25.6, 30.5, 33.8, 2.75, 2.9, L.marble);
+      uvBox(28.4, 35.3, 30.5, 35.625, 2.75, 2.9, L.marble);
+      uvBox(28.4, 33.8, 28.85, 35.3, 2.75, 2.9, L.marble);
+      uvBox(30.2, 33.8, 30.5, 35.3, 2.75, 2.9, L.marble);
+      {
+        // brushed steel bowl: four walls, a floor and a drain
+        localReflect(FIT.steel, 29.5, 34.5);
+        const y0 = 2.2,
+          t = 0.025;
+        boxMesh(28.85, 33.8, 30.2, 35.3, y0 - t, y0, FIT.steel);
+        boxMesh(28.85, 33.8, 28.85 + t, 35.3, y0, 2.9, FIT.steel);
+        boxMesh(30.2 - t, 33.8, 30.2, 35.3, y0, 2.9, FIT.steel);
+        boxMesh(28.85, 33.8, 30.2, 33.8 + t, y0, 2.9, FIT.steel);
+        boxMesh(28.85, 35.3 - t, 30.2, 35.3, y0, 2.9, FIT.steel);
+        const g = grp(29.525, 34.55);
+        lcyl(g, 0.12, 0.12, 0.012, 0, y0 + 0.006, 0, F.black, 20);
+      }
       for (let x = 25.2; x < 28.5; x += 2)
         boxMesh(x - 0.01, 25.5, x + 0.01, 25.52, 0.4, 2.7, L.blackMetal);
       for (let x = 24.2; x < 27.5; x += 2)
@@ -2990,22 +3674,70 @@
       uvBox(23.2, 23.625, 27.3, 24.75, 5.2, 7.6, L.walnut);
       boxMesh(23.3, 24.45, 27.2, 24.62, 5.17, 5.2, L.glow);
       boxMesh(28.8, 29.1, 30.25, 30.8, 2.9, 2.93, F.black); // induction hob
-      for (const [a, b] of [
-        [29.2, 29.5],
-        [29.85, 29.5],
-        [29.2, 30.4],
-        [29.85, 30.4],
-      ]) {
-        const g = grp(a, b);
-        lcyl(g, 0.2, 0.2, 0.006, 0, 2.935, 0, std(0x555555, 0.4), 24);
+      {
+        // glass-ceramic top: zone rings and a touch slider printed under the glass
+        const c = document.createElement("canvas");
+        c.width = 435;
+        c.height = 510; // 300 px per foot
+        const k = c.getContext("2d"),
+          X = (x) => (x - 28.8) * 300,
+          Z = (z) => (z - 29.1) * 300;
+        k.fillStyle = "#0b0b0c";
+        k.fillRect(0, 0, c.width, c.height);
+        k.strokeStyle = "rgba(200,200,200,0.55)";
+        for (const [a, b, r] of [[29.2, 29.5, 0.2], [29.85, 29.5, 0.16], [29.2, 30.4, 0.16], [29.85, 30.4, 0.22]]) {
+          k.lineWidth = 2;
+          k.beginPath();
+          k.arc(X(a), Z(b), r * 300, 0, Math.PI * 2);
+          k.stroke();
+          k.lineWidth = 1;
+          k.beginPath();
+          k.arc(X(a), Z(b), r * 300 - 9, 0, Math.PI * 2);
+          k.stroke();
+        }
+        k.fillStyle = "rgba(220,220,220,0.6)";
+        for (let i = 0; i < 9; i++) k.fillRect(X(28.9) + 6, Z(29.4) + i * 22, 14, 3); // slider marks
+        k.font = "16px Arial";
+        k.fillText("−", X(28.9) + 6, Z(29.33));
+        k.fillText("+", X(28.9) + 6, Z(30.32));
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 8;
+        const geo = new THREE.PlaneGeometry(1.45, 1.7);
+        geo.rotateX(-Math.PI / 2);
+        const hobMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.07, metalness: 0 });
+        localReflect(hobMat, 29.5, 29.9);
+        const top = new THREE.Mesh(geo, hobMat);
+        top.position.set(29.525, 2.932, 29.95);
+        scene.add(top);
       }
       boxMesh(28.7, 29.0, 30.5, 30.9, 6.0, 6.5, L.brass);
       uvBox(29.35, 29.55, 30.5, 30.35, 6.5, CEIL, L.walnut); // hood
-      boxMesh(28.85, 33.8, 30.2, 35.3, 2.895, 2.91, F.black); // undermount sink
       {
-        const g = grp(30.2, 34.55);
-        lcyl(g, 0.04, 0.05, 0.9, 0, 3.35, 0, L.brass, 10);
-        lbox(g, 0.6, 0.06, 0.06, -0.3, 3.8, 0, L.brass);
+        // gooseneck tap behind the sink, with a side lever
+        const g = grp(0, 0);
+        lcyl(g, 0.07, 0.08, 0.12, 30.33, 2.96, 34.55, L.brass, 16);
+        tube(g, [[30.33, 2.95, 34.55], [30.33, 3.75, 34.55], [30.25, 4.15, 34.55], [30.0, 4.22, 34.55], [29.8, 4.05, 34.55], [29.76, 3.78, 34.55]], 0.04, L.brass, 40);
+        lcyl(g, 0.05, 0.045, 0.1, 29.76, 3.73, 34.55, L.brass, 14);
+        const lv = lbox(g, 0.03, 0.03, 0.3, 30.33, 3.35, 34.42, L.brass);
+        lv.rotation.x = 0.5;
+        pumpBottle(g, 30.3, 2.9, 33.55, FIT.bottleCharcoal, 0.4, 0.09);
+        // utensil crock by the hob
+        lathe(g, [[0, 0], [0.18, 0], [0.19, 0.55], [0.17, 0.55], [0.165, 0.04], [0, 0.04]], 30.15, 2.9, 31.25, L.ceramic);
+        for (const [dx, dz, tilt] of [[0.04, 0, 0.15], [-0.05, 0.04, -0.12], [0, -0.06, 0.05]]) {
+          const sp = lbox(g, 0.08, 1.0, 0.03, 30.15 + dx, 3.4, 31.25 + dz, L.walnut);
+          sp.rotation.z = tilt;
+          sp.rotation.x = dz * 2;
+        }
+        // olive oil and a pair of mills
+        bottle(g, 30.25, 2.9, 27.1, 0.85, 0.11, FIT.oil);
+        lathe(g, [[0, 0], [0.08, 0], [0.09, 0.15], [0.07, 0.45], [0.09, 0.55], [0.03, 0.62], [0, 0.62]], 30.22, 2.9, 27.45, L.walnut, 18);
+        lathe(g, [[0, 0], [0.08, 0], [0.09, 0.15], [0.07, 0.45], [0.09, 0.55], [0.03, 0.62], [0, 0.62]], 30.0, 2.9, 27.35, L.ceramicDark, 18);
+        // a walnut board leaning on the splash
+        const b = lbox(g, 0.06, 1.3, 0.85, 30.38, 3.53, 28.3, L.walnut);
+        b.rotation.z = 0.12;
+        // tea towel over a drawer handle
+        hangTowel(g, 0.7, 0.95, 0.7, 28.47, 2.49, 30.5, -Math.PI / 2, L.linenFab, { r: 0.03, T: 0.025, fold: 0.04, seed: 9 });
       }
       uvBox(19.6, 23.625, 22.4, 26.0, 0, 7.6, L.walnut); // panelled fridge column
       boxMesh(20.99, 25.99, 21.01, 26.01, 0.1, 7.5, L.blackMetal);
@@ -3084,6 +3816,13 @@
       boxMesh(24.6, 51.2, 25.4, 52.0, 7.6, 7.65, L.brass);
       boxMesh(23.05, 51.55, 24.7, 51.65, 7.65, 7.75, L.brass);
       towelLadder(23.6, 47.6, "E", L.linenFab);
+      {
+        const g = grp(0, 0);
+        boxMesh(23.05, 51.95, 23.5, 52.95, 3.55, 3.59, L.brass);
+        bottle(g, 23.25, 3.59, 52.15, 0.62, 0.09, FIT.bottleCream, L.blackMetal);
+        bottle(g, 23.27, 3.59, 52.42, 0.55, 0.085, FIT.bottleSage, L.blackMetal);
+        bottle(g, 23.24, 3.59, 52.7, 0.5, 0.08, FIT.bottleCharcoal, L.blackMetal);
+      }
       plant(26.9, 41.45, "snake", 0.6, 0, L.potBlack);
       softRug([26.1, 42.6, 27.4, 45.4], "stripe", "#efe9df", "#b9a78c", 39);
 
@@ -3092,9 +3831,12 @@
       colliders.push({ x1: 5.75, z1: 46.8, x2: 7.2, z2: 48.3, y1: 0, y2: 2.7 });
       {
         const g = grp(6.5, 47.55);
-        lcyl(g, 0.45, 0.32, 0.38, 0, 2.81, 0, L.ceramicDark, 28);
+        vessel(g, 0, 2.62, 0, 0.47, 0.36, L.ceramicDark);
+        const w = grp(5.75, 47.55, FACE.E); // the wall behind the basin; local +Z points into the room
+        wallSpout(w, 0, 3.3, 0, 0.6);
+        pumpBottle(w, -0.52, 2.62, 0.3, FIT.amber, 0.36, 0.085);
+        foldedTowels(w, 0.48, 2.62, 0.35, 0.45, 0.5, 2, L.linenFab, 0, 11);
       }
-      boxMesh(5.75, 47.52, 6.2, 47.58, 3.3, 3.36, L.brass);
       {
         const m = new THREE.Mesh(
           new THREE.CylinderGeometry(1, 1, 0.05, 40),
@@ -4944,6 +5686,121 @@
         o.material.userData.noBake = true; // reflects its own probe of the room; no baked dimming
         MIRRORS.push(o);
       });
+      /* ---------- glass: Fresnel reflections ----------
+         Every window and glazed door pane becomes two faces, one per side. A face on a room's
+         side reflects that room through a box-projected probe (so the reflection lines up with
+         the walls), a face on the outside reflects the sky. Reflection follows Fresnel for double
+         glazing: about 7% face-on, rising towards grazing angles, so it is faint against a bright
+         garden by day and turns the dark glass into a mirror of the lit room at night. */
+      const GLASS_COMMON = `
+        uniform float uF0;
+        varying vec3 vGlassW;
+        varying vec3 vGlassN;
+        #ifdef GLASS_ROOM
+          uniform samplerCube uRoomEnv;
+          uniform vec3 uBoxMin, uBoxMax, uProbePos;
+          // where the reflected ray leaves the room's box, seen from the probe
+          vec3 glassBoxDir(vec3 v, vec3 p) {
+            vec3 a = (uBoxMax - p) / v, b = (uBoxMin - p) / v, f = max(a, b);
+            return p + v * min(min(f.x, f.y), f.z) - uProbePos;
+          }
+        #endif`;
+      function glassMaterial(rect) {
+        const m = new THREE.MeshStandardMaterial({
+          color: M.glass.color,
+          roughness: 0.05,
+          metalness: 0,
+          transparent: true,
+          opacity: M.glass.opacity,
+          depthWrite: false,
+          blending: THREE.CustomBlending,
+          blendSrc: THREE.OneFactor,
+          blendDst: THREE.OneMinusSrcAlphaFactor,
+        });
+        m.userData.noBake = true;
+        const u = { uF0: { value: 0.07 } };
+        if (rect) {
+          m.defines = { GLASS_ROOM: "" };
+          Object.assign(u, {
+            uRoomEnv: { value: null },
+            uBoxMin: { value: new THREE.Vector3(rect[0], 0, rect[1]) },
+            uBoxMax: { value: new THREE.Vector3(rect[2], CEIL, rect[3]) },
+            uProbePos: { value: new THREE.Vector3((rect[0] + rect[2]) / 2, 4.5, (rect[1] + rect[3]) / 2) },
+          });
+        }
+        m.userData.glassU = u;
+        m.onBeforeCompile = (sh) => {
+          Object.assign(sh.uniforms, u);
+          sh.vertexShader = sh.vertexShader
+            .replace("#include <common>", "#include <common>\nvarying vec3 vGlassW;\nvarying vec3 vGlassN;")
+            .replace(
+              "#include <worldpos_vertex>",
+              "#include <worldpos_vertex>\nvGlassW = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvGlassN = normalize(mat3(modelMatrix) * objectNormal);",
+            );
+          sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\n" + GLASS_COMMON).replace(
+            "#include <opaque_fragment>",
+            `vec3 gV = normalize(vGlassW - cameraPosition), gN = normalize(vGlassN);
+            float gF = uF0 + (1.0 - uF0) * pow(1.0 - clamp(dot(-gV, gN), 0.0, 1.0), 5.0);
+            vec3 gR = reflect(gV, gN), gRefl = vec3(0.0);
+            #ifdef GLASS_ROOM
+              vec3 gD = glassBoxDir(gR, vGlassW);
+              gRefl = textureCube(uRoomEnv, gD).rgb; // cube render targets are not mirrored (three.js flips only image cubes)
+            #elif defined(ENVMAP_TYPE_CUBE_UV)
+              gRefl = textureCubeUV(envMap, gR, 0.03).rgb * envMapIntensity;
+            #endif
+            // clear glass: ~10% of the view behind is lost, a trace of scatter, plus the reflection
+            gl_FragColor = vec4(outgoingLight * 0.035 + gRefl * gF, 1.0 - 0.9 * (1.0 - gF));`,
+          );
+        };
+        m.customProgramCacheKey = () => (rect ? "glass-room" : "glass-out");
+        return m;
+      }
+      {
+        const mats = new Map(),
+          matFor = (rect) => {
+            const key = rect ? rect.join() : "out";
+            if (!mats.has(key)) mats.set(key, glassMaterial(rect));
+            if (rect && !roomProbe(rect).mats.includes(mats.get(key))) roomProbe(rect).mats.push(mats.get(key));
+            return mats.get(key);
+          };
+        scene.updateMatrixWorld(true);
+        const panes = [];
+        scene.traverse((o) => {
+          if (o.isMesh && o.material === M.glass && o.geometry.type !== "CylinderGeometry") panes.push(o);
+        });
+        const ctr = new THREE.Vector3(),
+          nW = new THREE.Vector3(),
+          p = new THREE.Vector3();
+        for (const o of panes) {
+          o.geometry.computeBoundingBox();
+          const bb = o.geometry.boundingBox,
+            sz = bb.getSize(new THREE.Vector3()),
+            k = sz.x < sz.y ? (sz.x < sz.z ? 0 : 2) : sz.y < sz.z ? 1 : 2, // the pane's thin axis
+            [a, b] = [0, 1, 2].filter((i) => i !== k);
+          bb.getCenter(ctr);
+          for (const sg of [1, -1]) {
+            nW.set(0, 0, 0).setComponent(k, sg).transformDirection(o.matrixWorld);
+            p.copy(ctr).applyMatrix4(o.matrixWorld).addScaledVector(nW, 1.0);
+            const geo = new THREE.PlaneGeometry(sz.getComponent(a), sz.getComponent(b));
+            // PlaneGeometry faces +Z; turn it to face +-axis k of the pane
+            const m4 = new THREE.Matrix4(),
+              ex = new THREE.Vector3().setComponent(a, 1),
+              ey = new THREE.Vector3().setComponent(b, 1),
+              ez = new THREE.Vector3().setComponent(k, sg);
+            if (ex.clone().cross(ey).dot(ez) < 0) ex.negate();
+            m4.makeBasis(ex, ey, ez).setPosition(ctr.clone().setComponent(k, ctr.getComponent(k) + sg * sz.getComponent(k) * 0.5));
+            geo.applyMatrix4(m4);
+            const face = new THREE.Mesh(geo, matFor(rectAt(p.x, p.z)));
+            face.position.copy(o.position);
+            face.quaternion.copy(o.quaternion);
+            face.scale.copy(o.scale);
+            face.renderOrder = 2;
+            o.parent.add(face);
+            GLASS_PLANES.push(face);
+          }
+          o.parent.remove(o);
+        }
+      }
 
       batchStatic();
 
@@ -5260,17 +6117,17 @@
       async function loadPhotoTextures() {
         if (IS_TOUCH || /[?&]bake\b/.test(location.search)) return; // phones stay light; the bake must be repeatable
         try {
-          const res = await fetch("textures/textures.json", { cache: "no-cache" });
+          const res = await fetchAsset("textures/textures.json");
           if (!res.ok) throw new Error(`textures.json ${res.status}`);
           const man = await res.json(),
-            tl = new THREE.TextureLoader(),
+            tl = ktx2Loader(),
             sets = {};
           await Promise.all(
             Object.entries(man.sets).map(async ([id, s]) => {
               const tex = {};
               await Promise.all(
                 Object.entries(s.maps).map(async ([m, file]) => {
-                  const t = await tl.loadAsync("textures/" + file);
+                  const t = await tl.loadAsync(av("textures/" + file)); // stored bottom-up, so no flip is needed
                   t.wrapS = t.wrapT = THREE.RepeatWrapping;
                   t.anisotropy = maxAniso;
                   t.colorSpace = m === "color" ? THREE.SRGBColorSpace : THREE.NoColorSpace;
@@ -5368,15 +6225,15 @@
       async function loadModels() {
         if (!DESKTOP_MODELS) return;
         try {
-          const res = await fetch("models/models.json", { cache: "no-cache" });
+          const res = await fetchAsset("models/models.json");
           if (!res.ok) throw new Error(`models.json ${res.status}`);
           const man = await res.json(),
-            loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),
+            loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2Loader()),
             ids = [...new Set([...REPLACE.map((r) => r.id), ...CLUTTER.map((c) => c.id)])],
             src = {};
           await Promise.all(
             ids.map(async (id) => {
-              const gltf = await loader.loadAsync("models/" + man.models[id].file);
+              const gltf = await loader.loadAsync(av("models/" + man.models[id].file));
               prepModel(gltf.scene);
               src[id] = gltf.scene;
             }),
@@ -5427,12 +6284,13 @@
       }
 
       /* ---------- mirrors: a reflection probe of the room in front of each one ---------- */
+      // Reflection probes (mirrors and the rooms seen in window glass) are queued and rendered a
+      // few per frame, nearest first, so a change of light never stalls a single frame.
+      const PROBE_QUEUE = [];
       function refreshMirrors() {
         mirrorsDirty = false;
         mirrorsAt = performance.now();
         if (IS_TOUCH) return;
-        const labels = labelGroup.visible;
-        labelGroup.visible = false;
         for (const o of MIRRORS) {
           if (!o.userData.probe) {
             const box = new THREE.Box3().setFromObject(o),
@@ -5449,13 +6307,41 @@
             scene.add(cam);
             o.material.envMap = rt.texture;
             o.material.needsUpdate = true;
-            o.userData.probe = cam;
+            o.userData.probe = { cam, hide: o };
           }
-          if (o.userData.probe.position.distanceTo(camera.position) > 45) continue; // only mirrors near the viewer
-          o.visible = false;
-          o.userData.probe.update(renderer, scene);
-          o.visible = true;
         }
+        for (const pr of ROOM_PROBES.values())
+          if (!pr.cam) {
+            pr.rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
+            pr.cam = new THREE.CubeCamera(0.3, 300, pr.rt);
+            pr.cam.position.set((pr.rect[0] + pr.rect[2]) / 2, 4.5, (pr.rect[1] + pr.rect[3]) / 2);
+            scene.add(pr.cam);
+            for (const m of pr.mats) m.userData.glassU.uRoomEnv.value = pr.rt.texture;
+            for (const m of pr.local) {
+              m.envMap = pr.rt.texture;
+              m.needsUpdate = true;
+            }
+          }
+        const all = [...MIRRORS.map((o) => o.userData.probe), ...ROOM_PROBES.values()].filter(
+          (pr) => pr.cam.position.distanceTo(camera.position) < 45, // only probes near the viewer
+        );
+        all.sort((x, y) => x.cam.position.distanceTo(camera.position) - y.cam.position.distanceTo(camera.position));
+        PROBE_QUEUE.length = 0;
+        PROBE_QUEUE.push(...all);
+      }
+      function probeStep() {
+        if (!PROBE_QUEUE.length) return;
+        const labels = labelGroup.visible;
+        labelGroup.visible = false;
+        for (const f of GLASS_PLANES) f.visible = false;
+        for (let n = 0; n < 2 && PROBE_QUEUE.length; n++) {
+          const pr = PROBE_QUEUE.shift();
+          if (pr.hide) pr.hide.visible = false;
+          pr.cam.update(renderer, scene);
+          if (pr.hide) pr.hide.visible = true;
+          pr.done = true;
+        }
+        for (const f of GLASS_PLANES) f.visible = true;
         labelGroup.visible = labels;
       }
 
@@ -5617,13 +6503,14 @@ uniform float uLampLv;
             .replace("#include <lights_fragment_begin>", BAKE_SHADER.begin)
             .replace("#include <lights_fragment_maps>", BAKE_SHADER.maps);
         };
-        m.customProgramCacheKey = () => (receiver ? "baked-r" : "baked-v");
+        const ownKey = Object.keys(m.defines || {}).sort().join();
+        m.customProgramCacheKey = () => (receiver ? "baked-r" : "baked-v") + ownKey;
         m.needsUpdate = true;
       }
       async function loadBake() {
         if (!BAKE_SHADER || typeof DecompressionStream === "undefined") return;
         try {
-          const res = await fetch("lightmaps/meta.json", { cache: "no-cache" });
+          const res = await fetchAsset("lightmaps/meta.json");
           if (!res.ok) throw new Error(`meta.json ${res.status}`);
           const meta = await res.json();
           if (meta.hash !== BAKE.hash || meta.rooms.join() !== ROOM_KEYS.join()) {
@@ -5631,10 +6518,10 @@ uniform float uLampLv;
             return;
           }
           const unzip = async (url) =>
-            new Uint8Array(await new Response((await fetch(url)).body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+            new Uint8Array(await new Response((await fetch(av(url))).body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
           const [lm, vbuf] = await Promise.all([
             unzip("lightmaps/" + meta.lightmap.file),
-            fetch("lightmaps/" + meta.volume.file).then((r) => r.arrayBuffer()),
+            fetch(av("lightmaps/" + meta.volume.file)).then((r) => r.arrayBuffer()),
           ]);
           const { w, h } = meta.atlas,
             plane = w * h * 4;
@@ -6397,6 +7284,13 @@ void main() {
         swayU.value += dt;
         exposureFrame(dt);
         if (mirrorsDirty && performance.now() - mirrorsAt > 1000) refreshMirrors();
+        else if (!IS_TOUCH && !PROBE_QUEUE.length && performance.now() - mirrorsAt > 1500) {
+          // walked somewhere new: render probes near the viewer that have never been rendered
+          mirrorsAt = performance.now();
+          for (const pr of ROOM_PROBES.values()) if (pr.cam && !pr.done && pr.cam.position.distanceTo(camera.position) < 45) PROBE_QUEUE.push(pr);
+          for (const o of MIRRORS) if (o.userData.probe && !o.userData.probe.done && o.userData.probe.cam.position.distanceTo(camera.position) < 45) PROBE_QUEUE.push(o.userData.probe);
+        }
+        probeStep();
         if (composer) composer.render();
         else renderer.render(scene, camera);
         drawMap();

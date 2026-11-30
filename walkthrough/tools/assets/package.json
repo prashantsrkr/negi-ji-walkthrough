@@ -1,0 +1,19 @@
+{
+  "name": "walkthrough-assets",
+  "private": true,
+  "type": "module",
+  "description": "Downloads the walkthrough's CC0 texture sets and models and writes them as KTX2 textures and compressed GLB (meshopt geometry, KTX2 textures).",
+  "scripts": {
+    "textures": "node textures.mjs",
+    "models": "node models.mjs"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "4.1.1",
+    "@gltf-transform/extensions": "4.1.1",
+    "@gltf-transform/functions": "4.1.1",
+    "adm-zip": "0.5.16",
+    "ktx2-encoder": "0.6.0",
+    "meshoptimizer": "0.22.0",
+    "sharp": "0.33.5"
+  }
+}

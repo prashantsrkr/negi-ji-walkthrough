@@ -1,6 +1,7 @@
 {
   "license": "CC0 1.0 (public domain)",
   "units": "metres",
+  "textures": "KTX2 (UASTC, Zstandard, mipmaps)",
   "models": {
     "modern_wooden_cabinet": {
       "file": "modern_wooden_cabinet.glb",
@@ -9,7 +10,30 @@
         520.0000107288361,
         680.1425069570541
       ],
-      "page": "https://polyhaven.com/a/modern_wooden_cabinet"
+      "page": "https://polyhaven.com/a/modern_wooden_cabinet",
+      "quality": [
+        {
+          "kind": "normal",
+          "size": "1024x1024",
+          "psnr": 44.43,
+          "webpPsnr": 42.25,
+          "rdo": 2
+        },
+        {
+          "kind": "color",
+          "size": "1024x1024",
+          "psnr": 40.69,
+          "webpPsnr": 38.7,
+          "rdo": 1.25
+        },
+        {
+          "kind": "linear",
+          "size": "1024x1024",
+          "psnr": 40.36,
+          "webpPsnr": 34.96,
+          "rdo": 1.25
+        }
+      ]
     },
     "mid_century_lounge_chair": {
       "file": "mid_century_lounge_chair.glb",
@@ -18,7 +42,30 @@
         1190.310776233673,
         1169.0847246776136
       ],
-      "page": "https://polyhaven.com/a/mid_century_lounge_chair"
+      "page": "https://polyhaven.com/a/mid_century_lounge_chair",
+      "quality": [
+        {
+          "kind": "color",
+          "size": "1024x1024",
+          "psnr": 40.59,
+          "webpPsnr": 39.5,
+          "rdo": 2
+        },
+        {
+          "kind": "linear",
+          "size": "1024x1024",
+          "psnr": 40.77,
+          "webpPsnr": 37.44,
+          "rdo": 1.25
+        },
+        {
+          "kind": "normal",
+          "size": "1024x1024",
+          "psnr": 42.94,
+          "webpPsnr": 37.69,
+          "rdo": 0
+        }
+      ]
     },
     "modern_arm_chair_01": {
       "file": "modern_arm_chair_01.glb",
@@ -27,7 +74,51 @@
         986.5616858005524,
         1022.8520567470696
       ],
-      "page": "https://polyhaven.com/a/modern_arm_chair_01"
+      "page": "https://polyhaven.com/a/modern_arm_chair_01",
+      "quality": [
+        {
+          "kind": "color",
+          "size": "1024x1024",
+          "psnr": 43.4,
+          "webpPsnr": 40.91,
+          "rdo": 1.25
+        },
+        {
+          "kind": "normal",
+          "size": "1024x1024",
+          "psnr": 44.25,
+          "webpPsnr": 42.5,
+          "rdo": 2
+        },
+        {
+          "kind": "linear",
+          "size": "1024x1024",
+          "psnr": 41.11,
+          "webpPsnr": 38.12,
+          "rdo": 1.25
+        },
+        {
+          "kind": "color",
+          "size": "1024x1024",
+          "psnr": 46.8,
+          "webpPsnr": 45.27,
+          "rdo": 3
+        },
+        {
+          "kind": "linear",
+          "size": "1024x1024",
+          "psnr": 44.32,
+          "webpPsnr": 42.94,
+          "rdo": 3
+        },
+        {
+          "kind": "normal",
+          "size": "1024x1024",
+          "psnr": 45.49,
+          "webpPsnr": 39.31,
+          "rdo": 0.4
+        }
+      ]
     },
     "coffee_table_round_01": {
       "file": "coffee_table_round_01.glb",
@@ -36,7 +127,30 @@
         1301.3015985488892,
         491.0094439983368
       ],
-      "page": "https://polyhaven.com/a/coffee_table_round_01"
+      "page": "https://polyhaven.com/a/coffee_table_round_01",
+      "quality": [
+        {
+          "kind": "normal",
+          "size": "1024x1024",
+          "psnr": 45.44,
+          "webpPsnr": 43.99,
+          "rdo": 2
+        },
+        {
+          "kind": "color",
+          "size": "1024x1024",
+          "psnr": 43.84,
+          "webpPsnr": 41.56,
+          "rdo": 2
+        },
+        {
+          "kind": "linear",
+          "size": "1024x1024",
+          "psnr": 40.07,
+          "webpPsnr": 36.64,
+          "rdo": 1.25
+        }
+      ]
     },
     "potted_plant_01": {
       "file": "potted_plant_01.glb",
@@ -45,7 +159,51 @@
         636.6117596626282,
         1350.7787585258484
       ],
-      "page": "https://polyhaven.com/a/potted_plant_01"
+      "page": "https://polyhaven.com/a/potted_plant_01",
+      "quality": [
+        {
+          "kind": "color",
+          "size": "1024x1024",
+          "psnr": 41.09,
+          "webpPsnr": 39.57,
+          "rdo": 2
+        },
+        {
+          "kind": "linear",
+          "size": "1024x1024",
+          "psnr": 43.19,
+          "webpPsnr": 41.22,
+          "rdo": 2
+        },
+        {
+          "kind": "linear",
+          "size": "1024x1024",
+          "psnr": 45.63,
+          "webpPsnr": 44.14,
+          "rdo": 3
+        },
+        {
+          "kind": "color",
+          "size": "1024x1024",
+          "psnr": 42.96,
+          "webpPsnr": 41.74,
+          "rdo": 2
+        },
+        {
+          "kind": "normal",
+          "size": "1024x1024",
+          "psnr": 40.17,
+          "webpPsnr": 37.01,
+          "rdo": 0
+        },
+        {
+          "kind": "normal",
+          "size": "1024x1024",
+          "psnr": 43.69,
+          "webpPsnr": 38.44,
+          "rdo": 0
+        }
+      ]
     },
     "potted_plant_02": {
       "file": "potted_plant_02.glb",
@@ -54,7 +212,51 @@
         657.3865860700607,
         841.1787391305552
       ],
-      "page": "https://polyhaven.com/a/potted_plant_02"
+      "page": "https://polyhaven.com/a/potted_plant_02",
+      "quality": [
+        {
+          "kind": "linear",
+          "size": "1024x1024",
+          "psnr": 45.42,
+          "webpPsnr": 42.86,
+          "rdo": 3
+        },
+        {
+          "kind": "linear",
+          "size": "1024x1024",
+          "psnr": 45.67,
+          "webpPsnr": 43.13,
+          "rdo": 2
+        },
+        {
+          "kind": "color",
+          "size": "1024x1024",
+          "psnr": 42.07,
+          "webpPsnr": 40.96,
+          "rdo": 2
+        },
+        {
+          "kind": "normal",
+          "size": "1024x1024",
+          "psnr": 43.27,
+          "webpPsnr": 40.16,
+          "rdo": 0
+        },
+        {
+          "kind": "color",
+          "size": "1024x1024",
+          "psnr": 43.07,
+          "webpPsnr": 40.11,
+          "rdo": 1.25
+        },
+        {
+          "kind": "normal",
+          "size": "1024x1024",
+          "psnr": 44.39,
+          "webpPsnr": 40.34,
+          "rdo": 0.75
+        }
+      ]
     },
     "potted_plant_04": {
       "file": "potted_plant_04.glb",
@@ -63,7 +265,30 @@
         185.9453096985817,
         267.5964875961654
       ],
-      "page": "https://polyhaven.com/a/potted_plant_04"
+      "page": "https://polyhaven.com/a/potted_plant_04",
+      "quality": [
+        {
+          "kind": "color",
+          "size": "512x512",
+          "psnr": 41.56,
+          "webpPsnr": 37.85,
+          "rdo": 1.25
+        },
+        {
+          "kind": "linear",
+          "size": "512x512",
+          "psnr": 41.41,
+          "webpPsnr": 34.33,
+          "rdo": 0.75
+        },
+        {
+          "kind": "normal",
+          "size": "512x512",
+          "psnr": 34.59,
+          "webpPsnr": 29.23,
+          "rdo": 0
+        }
+      ]
     },
     "ceramic_vase_01": {
       "file": "ceramic_vase_01.glb",
@@ -72,7 +297,30 @@
         206.37669414281845,
         401.379804010503
       ],
-      "page": "https://polyhaven.com/a/ceramic_vase_01"
+      "page": "https://polyhaven.com/a/ceramic_vase_01",
+      "quality": [
+        {
+          "kind": "color",
+          "size": "512x512",
+          "psnr": 50.53,
+          "webpPsnr": 48.33,
+          "rdo": 3
+        },
+        {
+          "kind": "normal",
+          "size": "512x512",
+          "psnr": 49.25,
+          "webpPsnr": 46.84,
+          "rdo": 3
+        },
+        {
+          "kind": "linear",
+          "size": "512x512",
+          "psnr": 43.49,
+          "webpPsnr": 36.39,
+          "rdo": 3
+        }
+      ]
     },
     "ceramic_vase_02": {
       "file": "ceramic_vase_02.glb",
@@ -81,7 +329,30 @@
         221.4527726173401,
         309.2874630820006
       ],
-      "page": "https://polyhaven.com/a/ceramic_vase_02"
+      "page": "https://polyhaven.com/a/ceramic_vase_02",
+      "quality": [
+        {
+          "kind": "color",
+          "size": "512x512",
+          "psnr": 42.57,
+          "webpPsnr": 40.66,
+          "rdo": 2
+        },
+        {
+          "kind": "linear",
+          "size": "512x512",
+          "psnr": 41.57,
+          "webpPsnr": 39.85,
+          "rdo": 3
+        },
+        {
+          "kind": "normal",
+          "size": "512x512",
+          "psnr": 45.27,
+          "webpPsnr": 38.07,
+          "rdo": 0.4
+        }
+      ]
     },
     "ceramic_vase_03": {
       "file": "ceramic_vase_03.glb",
@@ -90,7 +361,30 @@
         112.45502158999443,
         414.438920259272
       ],
-      "page": "https://polyhaven.com/a/ceramic_vase_03"
+      "page": "https://polyhaven.com/a/ceramic_vase_03",
+      "quality": [
+        {
+          "kind": "linear",
+          "size": "512x512",
+          "psnr": 41.42,
+          "webpPsnr": 40.27,
+          "rdo": 3
+        },
+        {
+          "kind": "color",
+          "size": "512x512",
+          "psnr": 40.73,
+          "webpPsnr": 38.95,
+          "rdo": 2
+        },
+        {
+          "kind": "normal",
+          "size": "512x512",
+          "psnr": 44.19,
+          "webpPsnr": 36.59,
+          "rdo": 0.4
+        }
+      ]
     },
     "ceramic_vase_04": {
       "file": "ceramic_vase_04.glb",
@@ -99,7 +393,30 @@
         181.98027461767197,
         342.3411250114441
       ],
-      "page": "https://polyhaven.com/a/ceramic_vase_04"
+      "page": "https://polyhaven.com/a/ceramic_vase_04",
+      "quality": [
+        {
+          "kind": "color",
+          "size": "512x512",
+          "psnr": 42.7,
+          "webpPsnr": 41.3,
+          "rdo": 2
+        },
+        {
+          "kind": "linear",
+          "size": "512x512",
+          "psnr": 43.23,
+          "webpPsnr": 40.66,
+          "rdo": 2
+        },
+        {
+          "kind": "normal",
+          "size": "512x512",
+          "psnr": 44.26,
+          "webpPsnr": 38.21,
+          "rdo": 0.75
+        }
+      ]
     },
     "brass_vase_01": {
       "file": "brass_vase_01.glb",
@@ -108,7 +425,30 @@
         227.31918096542358,
         692.4719526432455
       ],
-      "page": "https://polyhaven.com/a/brass_vase_01"
+      "page": "https://polyhaven.com/a/brass_vase_01",
+      "quality": [
+        {
+          "kind": "linear",
+          "size": "512x512",
+          "psnr": 40,
+          "webpPsnr": 37,
+          "rdo": 3
+        },
+        {
+          "kind": "color",
+          "size": "512x512",
+          "psnr": 40.6,
+          "webpPsnr": 37.97,
+          "rdo": 2
+        },
+        {
+          "kind": "normal",
+          "size": "512x512",
+          "psnr": 44.82,
+          "webpPsnr": 40.2,
+          "rdo": 1.25
+        }
+      ]
     },
     "brass_vase_02": {
       "file": "brass_vase_02.glb",
@@ -117,7 +457,30 @@
         210.2375626564026,
         528.6410981789231
       ],
-      "page": "https://polyhaven.com/a/brass_vase_02"
+      "page": "https://polyhaven.com/a/brass_vase_02",
+      "quality": [
+        {
+          "kind": "color",
+          "size": "512x512",
+          "psnr": 41.12,
+          "webpPsnr": 37.66,
+          "rdo": 1.25
+        },
+        {
+          "kind": "linear",
+          "size": "512x512",
+          "psnr": 41.02,
+          "webpPsnr": 31.06,
+          "rdo": 0.75
+        },
+        {
+          "kind": "normal",
+          "size": "512x512",
+          "psnr": 44.21,
+          "webpPsnr": 35.29,
+          "rdo": 0
+        }
+      ]
     },
     "book_encyclopedia_set_01": {
       "file": "book_encyclopedia_set_01.glb",
@@ -126,7 +489,44 @@
         163.06233406066895,
         237.41818653931634
       ],
-      "page": "https://polyhaven.com/a/book_encyclopedia_set_01"
+      "page": "https://polyhaven.com/a/book_encyclopedia_set_01",
+      "quality": [
+        {
+          "kind": "normal",
+          "size": "1024x1024",
+          "psnr": 60.16,
+          "webpPsnr": 58.83,
+          "rdo": 2
+        },
+        {
+          "kind": "color",
+          "size": "1024x1024",
+          "psnr": 44.28,
+          "webpPsnr": 43.23,
+          "rdo": 3
+        },
+        {
+          "kind": "color",
+          "size": "1024x1024",
+          "psnr": 43.79,
+          "webpPsnr": 41.85,
+          "rdo": 1.25
+        },
+        {
+          "kind": "linear",
+          "size": "1024x1024",
+          "psnr": 41.08,
+          "webpPsnr": 37.36,
+          "rdo": 1.25
+        },
+        {
+          "kind": "normal",
+          "size": "1024x1024",
+          "psnr": 45.63,
+          "webpPsnr": 36.75,
+          "rdo": 0
+        }
+      ]
     },
     "throw_pillows_01": {
       "file": "throw_pillows_01.glb",
@@ -135,7 +535,30 @@
         627.4925470352173,
         450.1592831220478
       ],
-      "page": "https://polyhaven.com/a/throw_pillows_01"
+      "page": "https://polyhaven.com/a/throw_pillows_01",
+      "quality": [
+        {
+          "kind": "linear",
+          "size": "512x512",
+          "psnr": 44.69,
+          "webpPsnr": 38.82,
+          "rdo": 3
+        },
+        {
+          "kind": "normal",
+          "size": "512x512",
+          "psnr": 37.97,
+          "webpPsnr": 32.13,
+          "rdo": 0
+        },
+        {
+          "kind": "color",
+          "size": "512x512",
+          "psnr": 37.37,
+          "webpPsnr": 31.98,
+          "rdo": 0
+        }
+      ]
     },
     "wooden_bowl_01": {
       "file": "wooden_bowl_01.glb",
@@ -144,7 +567,30 @@
         309.1423809528351,
         93.69255532510579
       ],
-      "page": "https://polyhaven.com/a/wooden_bowl_01"
+      "page": "https://polyhaven.com/a/wooden_bowl_01",
+      "quality": [
+        {
+          "kind": "normal",
+          "size": "512x512",
+          "psnr": 42.79,
+          "webpPsnr": 35.87,
+          "rdo": 0
+        },
+        {
+          "kind": "color",
+          "size": "512x512",
+          "psnr": 42.21,
+          "webpPsnr": 39.39,
+          "rdo": 2
+        },
+        {
+          "kind": "linear",
+          "size": "512x512",
+          "psnr": 40.72,
+          "webpPsnr": 37.09,
+          "rdo": 3
+        }
+      ]
     },
     "wooden_bowl_02": {
       "file": "wooden_bowl_02.glb",
@@ -153,7 +599,30 @@
         124.53967705368996,
         73.09794479806442
       ],
-      "page": "https://polyhaven.com/a/wooden_bowl_02"
+      "page": "https://polyhaven.com/a/wooden_bowl_02",
+      "quality": [
+        {
+          "kind": "color",
+          "size": "512x512",
+          "psnr": 41.86,
+          "webpPsnr": 35.51,
+          "rdo": 0.75
+        },
+        {
+          "kind": "linear",
+          "size": "512x512",
+          "psnr": 40.16,
+          "webpPsnr": 31.78,
+          "rdo": 0.75
+        },
+        {
+          "kind": "normal",
+          "size": "512x512",
+          "psnr": 37.53,
+          "webpPsnr": 31.93,
+          "rdo": 0
+        }
+      ]
     },
     "tea_set_01": {
       "file": "tea_set_01.glb",
@@ -162,7 +631,30 @@
         483.876571059227,
         164.99304870376363
       ],
-      "page": "https://polyhaven.com/a/tea_set_01"
+      "page": "https://polyhaven.com/a/tea_set_01",
+      "quality": [
+        {
+          "kind": "normal",
+          "size": "512x512",
+          "psnr": 44.06,
+          "webpPsnr": 42.68,
+          "rdo": 3
+        },
+        {
+          "kind": "color",
+          "size": "512x512",
+          "psnr": 40.92,
+          "webpPsnr": 38.76,
+          "rdo": 2
+        },
+        {
+          "kind": "linear",
+          "size": "512x512",
+          "psnr": 40.55,
+          "webpPsnr": 29.55,
+          "rdo": 0.75
+        }
+      ]
     },
     "food_apple_01": {
       "file": "food_apple_01.glb",
@@ -171,7 +663,30 @@
         95.90170904994011,
         85.38994403897959
       ],
-      "page": "https://polyhaven.com/a/food_apple_01"
+      "page": "https://polyhaven.com/a/food_apple_01",
+      "quality": [
+        {
+          "kind": "normal",
+          "size": "256x256",
+          "psnr": 44.48,
+          "webpPsnr": 42.06,
+          "rdo": 2
+        },
+        {
+          "kind": "linear",
+          "size": "256x256",
+          "psnr": 48.27,
+          "webpPsnr": 45.4,
+          "rdo": 1.25
+        },
+        {
+          "kind": "color",
+          "size": "256x256",
+          "psnr": 40.55,
+          "webpPsnr": 33.48,
+          "rdo": 1.25
+        }
+      ]
     },
     "lemon": {
       "file": "lemon.glb",
@@ -180,7 +695,30 @@
         68.2600848376751,
         95.36931291222572
       ],
-      "page": "https://polyhaven.com/a/lemon"
+      "page": "https://polyhaven.com/a/lemon",
+      "quality": [
+        {
+          "kind": "color",
+          "size": "256x256",
+          "psnr": 40.14,
+          "webpPsnr": 38.83,
+          "rdo": 2
+        },
+        {
+          "kind": "linear",
+          "size": "256x256",
+          "psnr": 40.52,
+          "webpPsnr": 31.02,
+          "rdo": 2
+        },
+        {
+          "kind": "normal",
+          "size": "256x256",
+          "psnr": 36.65,
+          "webpPsnr": 28.63,
+          "rdo": 0
+        }
+      ]
     },
     "food_pears_asian_01": {
       "file": "food_pears_asian_01.glb",
@@ -189,7 +727,30 @@
         177.93630063533783,
         109.60551351308823
       ],
-      "page": "https://polyhaven.com/a/food_pears_asian_01"
+      "page": "https://polyhaven.com/a/food_pears_asian_01",
+      "quality": [
+        {
+          "kind": "color",
+          "size": "256x256",
+          "psnr": 41.34,
+          "webpPsnr": 36.85,
+          "rdo": 1.25
+        },
+        {
+          "kind": "normal",
+          "size": "256x256",
+          "psnr": 44.85,
+          "webpPsnr": 39.17,
+          "rdo": 0.4
+        },
+        {
+          "kind": "linear",
+          "size": "256x256",
+          "psnr": 40.74,
+          "webpPsnr": 37.67,
+          "rdo": 2
+        }
+      ]
     },
     "standing_picture_frame_01": {
       "file": "standing_picture_frame_01.glb",
@@ -198,7 +759,37 @@
         100.2768762409687,
         249.65811520814896
       ],
-      "page": "https://polyhaven.com/a/standing_picture_frame_01"
+      "page": "https://polyhaven.com/a/standing_picture_frame_01",
+      "quality": [
+        {
+          "kind": "normal",
+          "size": "512x512",
+          "psnr": 48.08,
+          "webpPsnr": 46.43,
+          "rdo": 3
+        },
+        {
+          "kind": "color",
+          "size": "512x512",
+          "psnr": 46.08,
+          "webpPsnr": 42.69,
+          "rdo": 2
+        },
+        {
+          "kind": "linear",
+          "size": "512x512",
+          "psnr": 40.69,
+          "webpPsnr": 33.3,
+          "rdo": 2
+        },
+        {
+          "kind": "color",
+          "size": "512x512",
+          "psnr": 44.38,
+          "webpPsnr": 42.12,
+          "rdo": 1.25
+        }
+      ]
     },
     "wicker_basket_02": {
       "file": "wicker_basket_02.glb",
@@ -207,7 +798,30 @@
         270.6727311015129,
         218.15226320177317
       ],
-      "page": "https://polyhaven.com/a/wicker_basket_02"
+      "page": "https://polyhaven.com/a/wicker_basket_02",
+      "quality": [
+        {
+          "kind": "color",
+          "size": "512x512",
+          "psnr": 40.9,
+          "webpPsnr": 36.06,
+          "rdo": 0.75
+        },
+        {
+          "kind": "normal",
+          "size": "512x512",
+          "psnr": 35.49,
+          "webpPsnr": 29.63,
+          "rdo": 0
+        },
+        {
+          "kind": "linear",
+          "size": "512x512",
+          "psnr": 40.21,
+          "webpPsnr": 35.88,
+          "rdo": 1.25
+        }
+      ]
     },
     "alarm_clock_01": {
       "file": "alarm_clock_01.glb",
@@ -216,7 +830,30 @@
         168.41959953308105,
         174.15538430213928
       ],
-      "page": "https://polyhaven.com/a/alarm_clock_01"
+      "page": "https://polyhaven.com/a/alarm_clock_01",
+      "quality": [
+        {
+          "kind": "normal",
+          "size": "256x256",
+          "psnr": 40.01,
+          "webpPsnr": 29.54,
+          "rdo": 0
+        },
+        {
+          "kind": "color",
+          "size": "256x256",
+          "psnr": 41.08,
+          "webpPsnr": 36.98,
+          "rdo": 1.25
+        },
+        {
+          "kind": "linear",
+          "size": "256x256",
+          "psnr": 37.23,
+          "webpPsnr": 24.84,
+          "rdo": 0
+        }
+      ]
     },
     "carved_wooden_plate": {
       "file": "carved_wooden_plate.glb",
@@ -225,7 +862,30 @@
         268.7795162200928,
         38.11051766388118
       ],
-      "page": "https://polyhaven.com/a/carved_wooden_plate"
+      "page": "https://polyhaven.com/a/carved_wooden_plate",
+      "quality": [
+        {
+          "kind": "color",
+          "size": "512x512",
+          "psnr": 41.97,
+          "webpPsnr": 40.14,
+          "rdo": 2
+        },
+        {
+          "kind": "linear",
+          "size": "512x512",
+          "psnr": 41.69,
+          "webpPsnr": 39.81,
+          "rdo": 2
+        },
+        {
+          "kind": "normal",
+          "size": "512x512",
+          "psnr": 40.14,
+          "webpPsnr": 33.97,
+          "rdo": 0
+        }
+      ]
     }
   }
 }

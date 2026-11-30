@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Publish only the page, its baked lighting and its textures; the tools stay out.
+      # Publish only the page, its baked lighting, textures and models; the tools stay out.
       - name: Build site folder
         run: |
           mkdir _site
@@ -33,6 +33,11 @@ jobs:
           cp -r walkthrough/models _site/
           echo "folioi.in" > _site/CNAME
           touch _site/.nojekyll
+
+      # Content hashes into the page's asset URLs, so a changed texture, model or bake is never
+      # served stale from a browser or CDN cache (Node is preinstalled on the runner).
+      - name: Stamp asset versions
+        run: node walkthrough/tools/stamp-versions.mjs _site
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
