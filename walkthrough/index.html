@@ -1996,9 +1996,9 @@
         new THREE.MeshPhysicalMaterial({
           color: c,
           roughness: r,
-          sheen: 0.7,
-          sheenRoughness: 0.55,
-          sheenColor: new THREE.Color(c).lerp(new THREE.Color(0xffffff), 0.5),
+          sheen: 0.45, // cotton and linen: a soft fuzz at grazing angles, not a satin glow
+          sheenRoughness: 0.75,
+          sheenColor: new THREE.Color(c).lerp(new THREE.Color(0xffffff), 0.35),
         });
       const sheen = (c, sc) =>
         new THREE.MeshPhysicalMaterial({
@@ -2201,6 +2201,33 @@
         Math.sin(x * 1.7 + y * 0.6 + s * 1.31) * 0.5 +
         Math.sin(z * 2.3 - x * 1.1 + s * 2.17) * 0.3 +
         Math.sin((x + z) * 3.7 + y * 2.9 + s * 0.73) * 0.2;
+      // smooth value noise in [0, 1] (for creases in cloth)
+      const vn2 = (x, y) => {
+        const h = (a, b) => {
+            const q = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+            return q - Math.floor(q);
+          },
+          xi = Math.floor(x),
+          yi = Math.floor(y),
+          xf = x - xi,
+          yf = y - yi,
+          u = xf * xf * (3 - 2 * xf),
+          v = yf * yf * (3 - 2 * yf),
+          a = h(xi, yi),
+          b = h(xi + 1, yi),
+          c = h(xi, yi + 1),
+          d = h(xi + 1, yi + 1);
+        return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+      };
+      // ridged creases: long soft folds in a direction set by the seed, sharper where they peak
+      const creases = (x, y, seed) => {
+        const a = 0.5 + ((seed * 0.37) % 1.2),
+          u = x * Math.cos(a) + y * Math.sin(a),
+          v = -x * Math.sin(a) + y * Math.cos(a);
+        const r1 = 1 - Math.abs(2 * vn2(u * 2.6 + seed, v * 0.7) - 1),
+          r2 = 1 - Math.abs(2 * vn2(v * 3.4 - seed, u * 1.1 + 5.3) - 1);
+        return r1 ** 3 * 0.7 + r2 ** 4 * 0.3;
+      };
       // lattice along one axis of a rounded block: dense across the rounded edges, sparse in the flat middle
       function softAxis(half, r) {
         const k = Math.max(2, Math.round(3 * SOFT_LOD)),
@@ -2343,7 +2370,7 @@
       /* pillowGeo(w, h, t): a throw pillow in the XY plane, t thick (along Z). corner: how far the
          corners pull out past the edge middles; chop: the dent of a "karate chop" at the top. */
       function pillowGeo(w, h, t, { corner = 0.08, chop = 0, seed = 1 } = {}) {
-        const N = Math.max(10, Math.round(22 * SOFT_LOD)),
+        const N = Math.max(10, Math.round(34 * SOFT_LOD)), // fine enough for the creases at the corners
           pos = [],
           uvs = [],
           idx = [];
@@ -2358,6 +2385,13 @@
               let z = (t / 2) * Math.pow(Math.max(0, (1 - u * u) * (1 - v * v)), 0.42);
               if (chop) z *= 1 - chop * Math.exp(-(u * u) / 0.02) * THREE.MathUtils.smoothstep(v, -0.1, 0.9);
               z += t * 0.05 * wob(x * 4, y * 4, s, seed) * (1 - (1 - u * u) * (1 - v * v));
+              // the cover pulls into creases that fan out from each corner towards the middle
+              for (const [cu, cv] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+                const du = u - cu,
+                  dv = v - cv,
+                  dd = Math.hypot(du, dv);
+                if (dd < 1.25) z -= t * 0.22 * Math.max(0, Math.sin(Math.atan2(dv, du) * 7 + seed * 1.7 + cu * 2 + cv)) ** 2 * 4 * (dd / 1.25) * (1 - dd / 1.25);
+              }
               pos.push(x, y, s * z);
               uvs.push(x / SOFT_UV_FT, y / SOFT_UV_FT);
             }
@@ -2387,7 +2421,9 @@
          an edge of radius o.R and hangs, with folds growing towards the hem. o.T is the cloth
          thickness, o.quilt the spacing of quilted channels (0 for none), o.fold the fold depth. */
       function drapeGeo(o) {
-        const { W, Y, zFoot, S, t0, t1, R = 0.18, T = 0.08, quilt = 0, fold = 0.06, seed = 1, sides = true } = o;
+        // lump: strength of the creases and soft lumps on the flat top; layers laid over one another
+        // (duvet, sheet, throw) share lumpSeed so they follow the same surface
+        const { W, Y, zFoot, S, t0, t1, R = 0.18, T = 0.08, quilt = 0, fold = 0.06, seed = 1, sides = true, lump = 0, lumpSeed = seed } = o;
         const NS = Math.max(12, Math.round((S / 0.12) * SOFT_LOD)),
           NT = Math.max(12, Math.round(((t1 - t0) / 0.12) * SOFT_LOD)),
           arc = (Math.PI / 2) * R;
@@ -2398,7 +2434,7 @@
             bz = Math.min(t, zFoot),
             d = Math.hypot(ex, ez);
           if (d < 1e-6) {
-            let y = Y + 0.018 * wob(s * 2.1, 0, t * 1.7, seed) + 0.008 * wob(t * 6.3, s * 5.1, 0, seed + 3);
+            let y = Y + 0.018 * wob(s * 2.1, 0, t * 1.7, seed) + 0.008 * wob(t * 6.3, s * 5.1, 0, seed + 3) + lump * (0.08 * creases(s, t, lumpSeed) + 0.07 * vn2(s * 0.9 + lumpSeed, t * 0.8)); // creases and soft lumps of filling
             if (quilt) {
               // stitched channels pull the filling down; the squares between them puff up
               const qs = Math.cos((Math.PI * 2 * s) / quilt),
@@ -3572,12 +3608,12 @@
         const dT = 0.14,
           dTop = mTop + dT,
           dStart = -D / 2 + 1.75; // starts under the pillows
-        drape(g, { W: mw, Y: dTop, zFoot: foot, S: mw + (tufted ? 1.0 : 2.8), t0: dStart, t1: foot + (tufted ? 0.5 : 1.2), R: 0.12 + dT, T: dT, quilt: 1.1, fold: 0.06, seed }, duvet);
+        drape(g, { W: mw, Y: dTop, zFoot: foot, S: mw + (tufted ? 1.0 : 2.8), t0: dStart, t1: foot + (tufted ? 0.5 : 1.2), R: 0.12 + dT, T: dT, quilt: 1.1, fold: 0.06, seed, lump: 1, lumpSeed: seed }, duvet);
         // top sheet folded back over it
-        drape(g, { W: mw + 0.02, Y: dTop + 0.05, zFoot: foot, S: mw + 1.9, t0: dStart - 0.05, t1: dStart + 0.75, R: 0.18 + dT, T: 0.05, fold: 0.05, seed: seed + 3 }, F.linen);
+        drape(g, { W: mw + 0.02, Y: dTop + 0.05, zFoot: foot, S: mw + 1.9, t0: dStart - 0.05, t1: dStart + 0.75, R: 0.18 + dT, T: 0.05, fold: 0.05, seed: seed + 3, lump: 1, lumpSeed: seed }, F.linen);
         // throw across the foot
         if (throwMat)
-          drape(g, { W: mw + 0.1, Y: dTop + 0.07, zFoot: foot + 0.02, S: mw + 0.9, t0: foot - 1.6, t1: foot + (tufted ? 0.55 : 0.7), R: 0.28 + dT, T: 0.05, fold: 0.08, seed: seed + 5 }, throwMat, 0, 0, 0.03);
+          drape(g, { W: mw + 0.1, Y: dTop + 0.1, zFoot: foot + 0.02, S: mw + 0.9, t0: foot - 1.6, t1: foot + (tufted ? 0.55 : 0.7), R: 0.28 + dT, T: 0.05, fold: 0.08, seed: seed + 5, lump: 1, lumpSeed: seed }, throwMat, 0, 0, 0.03);
         // euro shams against the headboard, sleeping pillows in front of them, a lumbar cushion
         for (const s of [-1, 1]) {
           pillow(g, w / 2 - 0.3, 1.5, 0.5, (s * w) / 4, 2.62, -D / 2 + 0.75, -0.2, 0, 0, L.linenFab, { corner: 0.05, seed: seed + 7 + s });
@@ -8335,6 +8371,47 @@
         toastEl.style.display = "block";
         clearTimeout(applyStyle.timer);
         applyStyle.timer = setTimeout(() => (toastEl.style.display = "none"), 1800);
+      }
+
+      // fabrics: a woven-fibre colour map (fine slubs, a faint weave and soft mottling) so cloth is not
+      // one flat colour; soft UVs are in 2 ft units, so one tile covers 2 ft
+      {
+        const FIBRE = makeTex(1024, 2, (c, n, r) => {
+          c.fillStyle = "#f4f4f4";
+          c.fillRect(0, 0, n, n);
+          // soft mottling: radial gradients (an upscaled blur showed blocks at this size)
+          for (let i = 0; i < 50; i++) {
+            const x = r() * n,
+              y = r() * n,
+              rad = 60 + r() * 160,
+              col = r() < 0.5 ? "255,255,255" : "205,205,205",
+              gr = c.createRadialGradient(x, y, 0, x, y, rad);
+            gr.addColorStop(0, `rgba(${col},${0.12 + r() * 0.12})`);
+            gr.addColorStop(1, `rgba(${col},0)`);
+            c.fillStyle = gr;
+            c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+          }
+          // the weave: warp and weft threads, each a little uneven
+          for (let y = 0; y < n; y += 3) {
+            c.fillStyle = `rgba(${r() < 0.5 ? "255,255,255" : "170,170,170"},${0.06 + r() * 0.08})`;
+            c.fillRect(0, y, n, 1);
+          }
+          for (let x = 0; x < n; x += 3) {
+            c.fillStyle = `rgba(${r() < 0.5 ? "255,255,255" : "170,170,170"},${0.05 + r() * 0.07})`;
+            c.fillRect(x, 0, 1, n);
+          }
+          // slubs: short thicker runs in the yarn
+          for (let i = 0; i < 900; i++) {
+            c.fillStyle = `rgba(${r() < 0.6 ? "255,255,255" : "150,150,150"},${0.1 + r() * 0.15})`;
+            const horiz = r() < 0.5;
+            c.fillRect(r() * n, r() * n, horiz ? 6 + r() * 22 : 1.5, horiz ? 1.5 : 6 + r() * 22);
+          }
+        }, 107);
+        for (const m of SOFT_MATS)
+          if (!m.map && m !== L.leather) {
+            m.map = FIBRE;
+            m.needsUpdate = true;
+          }
       }
 
       /* =====================================================================
