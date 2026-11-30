@@ -75,7 +75,8 @@ async function visit(name, ctxOpts, expect) {
     const plain = assets.filter((a) => !/\?v=[0-9a-f]{10}$/.test(a));
     if (plain.length) fail(`requested without a version: ${plain.slice(0, 5).join(", ")}`);
   }
-  await page.screenshot({ path: `smoke-${name}.png` });
+  // diagnostic only: software rendering can be slow to hand over a frame, so this never fails the test
+  await page.screenshot({ path: `smoke-${name}.png`, timeout: 90000 }).catch((e) => console.log(`[${name}] no screenshot: ${e.message.split("\n")[0]}`));
   await ctx.close();
 }
 
