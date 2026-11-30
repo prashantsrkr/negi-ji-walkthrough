@@ -2058,6 +2058,8 @@
         taupeFab: fabric(0x9e8b74, 0.95),
         throwCream: fabric(0xd8ccb8, 0.95),
         velvetCamel: sheen(0x806849, 0xc9ad86),
+        throwTaupe: fabric(0x8f8578, 0.95),
+        greyFab: fabric(0xa9a398, 0.95),
         ceramic: std(0xf7f5f0, 0.15),
         ceramicDark: std(0x3b3632, 0.35),
         shade: new THREE.MeshStandardMaterial({
@@ -2134,7 +2136,7 @@
           c.stroke();
         }
       }, 82);
-      for (const k of ["velvetGreen", "velvetBlue", "velvetRust", "boucle", "linenFab", "oatFab", "charcoalFab", "leather", "outdoorFab", "duvetOat", "duvetSage", "duvetSlate", "throwRust", "throwOat", "throwNavy", "throwKnit", "sandFab", "taupeFab", "throwCream", "velvetCamel"])
+      for (const k of ["velvetGreen", "velvetBlue", "velvetRust", "boucle", "linenFab", "oatFab", "charcoalFab", "leather", "outdoorFab", "duvetOat", "duvetSage", "duvetSlate", "throwRust", "throwOat", "throwNavy", "throwKnit", "sandFab", "taupeFab", "throwCream", "velvetCamel", "throwTaupe", "greyFab"])
         SOFT_MATS.add(L[k]);
       SOFT_MATS.add(F.linen);
       L.mirror = F.mirror; // vanity and round mirrors asked for L.mirror, which did not exist (they rendered flat white)
@@ -2883,6 +2885,15 @@
                 g.stroke();
               }
               g.globalAlpha = 1;
+            } else if (style === "loop") {
+              // a looped wool pile: tiny offset rings in two tones
+              for (let y = 0; y < S; y += 5)
+                for (let x = (y / 5) % 2 ? 0 : 2.5; x < S; x += 5) {
+                  g.fillStyle = `rgba(${r() < 0.5 ? "250,244,232" : "176,162,140"},${0.25 + r() * 0.3})`;
+                  g.beginPath();
+                  g.arc(x, y, 2.1, 0, Math.PI * 2);
+                  g.fill();
+                }
             } else if (style === "jute") {
               // a chunky woven jute: rows of plaited loops with a slightly darker bound edge
               for (let y = 0; y < S; y += 6)
@@ -2955,11 +2966,12 @@
           r[3],
           0.006,
           0.055,
-          new THREE.MeshStandardMaterial({
-            map: rugTex(style, base, accent, seed),
-            roughness: 1,
-            userData: { rug: true }, // tinted by the interior styles
-          }),
+          (() => {
+            const map = rugTex(style, base, accent, seed),
+              m = new THREE.MeshStandardMaterial({ map, roughness: 1, userData: { rug: true } }); // tinted by the interior styles
+            if (style === "jute" || style === "loop") Object.assign(m, { bumpMap: map, bumpScale: 2 }); // woven and looped piles catch the light
+            return m;
+          })(),
         );
       }
       function tv(r) {
@@ -3493,12 +3505,13 @@
       // (an upholstered base instead of walnut); cushions (materials of a row of square cushions)
       // woodHead: a low headboard of that material; raised: the bed stands on a platform this high
       // tufted: a button-tufted headboard and a biscuit-tufted base in headMat
-      function luxBed(r, facing, duvet, throwMat, headMat, { lumbar = true, plain = false, baseMat = null, cushions = null, woodHead = null, raised = 0, tufted = false } = {}) {
+      function luxBed(r, facing, duvet, throwMat, headMat, { lumbar = true, plain = false, baseMat = null, cushions = null, woodHead = null, raised = 0, tufted = false, noHead = false } = {}) {
         const { g, W: w, D } = place(r, facing),
           hw = w + 0.6,
           seed = Math.floor(r[0] * 11 + r[1] * 5);
         g.position.y = raised;
-        if (woodHead) ubox(g, hw, 3.1, 0.28, 0, 1.55 - raised, -D / 2 + 0.14, woodHead);
+        if (noHead); // the wall behind is the headboard
+        else if (woodHead) ubox(g, hw, 3.1, 0.28, 0, 1.55 - raised, -D / 2 + 0.14, woodHead);
         else if (tufted) {
           const BTN = headMat;
           soft(g, hw, 4.4, 0.3, 0, 2.3, -D / 2 + 0.15, headMat, { r: 0.12, wr: 0.004, seed });
@@ -4291,142 +4304,212 @@
       }
 
       // ---- Bedroom 2 (rear right), after the reference ----
-      // A deep green venetian-plaster bed wall with a fluted brass panel behind the headboard, an
-      // arched niche lined in brass flutes and a slim brass wall light; a button-tufted camel velvet
-      // bed with a biscuit-tufted base, white bedding, velvet cushions and a striped fringed throw; a
-      // ring chandelier in brass, a bird of paradise, a soft beige rug and camel drapes.
+      // A wide fluted light-oak headboard wall with a capped top lit from beneath, cylinder glass
+      // sconces and a landscape painting under a brass picture light; a floating fluted-oak platform
+      // bed with rounded corners and a warm glow on the floor beneath it, white bedding, grey and
+      // taupe cushions and a throw; rounded fluted nightstands, an olive tree in a white pot, a
+      // looped cream rug and soft beige drapes.
       {
         const WX = 30.5, // the bed wall; everything faces -X
-          TOPY = 9.3, // under the ceiling bulkhead (BULK_Y)
-          BRASS = std(0xb38f58, 0.32, 0.9),
+          BZ = 12.15, // bed centre
           LED = glowMat(0xffd2a0, 1.5),
+          OAKC = new THREE.MeshStandardMaterial({ map: grainTex(34, 34, 62, 101), roughness: 0.5 }),
           g = grp(0, 0);
-        const GREEN = new THREE.MeshStandardMaterial({
-          map: makeTex(1024, 15, (c, n, r) => {
-            c.fillStyle = "#33483a";
-            c.fillRect(0, 0, n, n);
-            blurred(c, n, 24, (b) => {
-              for (let i = 0; i < 80; i++) {
-                b.fillStyle = r() < 0.5 ? `rgba(98,128,100,${0.2 + r() * 0.25})` : `rgba(34,52,40,${0.2 + r() * 0.25})`;
+        // vertical flutes as a bump map (for curved and rounded pieces)
+        const fluteTex = makeTex(256, 1, (c, n) => {
+          const gr = c.createLinearGradient(0, 0, n, 0);
+          gr.addColorStop(0, "#000");
+          gr.addColorStop(0.5, "#fff");
+          gr.addColorStop(1, "#000");
+          c.fillStyle = gr;
+          c.fillRect(0, 0, n, n);
+        }, 102);
+        fluteTex.colorSpace = THREE.NoColorSpace;
+        const fluted = (ftPerFlute) => {
+          const t = fluteTex.clone();
+          t.repeat.set(1 / ftPerFlute, 1);
+          const m = OAKC.clone();
+          m.bumpMap = t;
+          m.bumpScale = 3;
+          return m;
+        };
+        // a rounded rectangle in plan [x1, z1, x2, z2] with corner radius R, extruded from y0 to y1
+        const roundSlab = (x1, z1, x2, z2, R, y0, y1, mat) => {
+          const sh = new THREE.Shape();
+          sh.moveTo(x1 + R, -z1);
+          sh.lineTo(x2 - R, -z1);
+          sh.absarc(x2 - R, -z1 - R, R, Math.PI / 2, 0, true);
+          sh.lineTo(x2, -z2 + R);
+          sh.absarc(x2 - R, -z2 + R, R, 0, -Math.PI / 2, true);
+          sh.lineTo(x1 + R, -z2);
+          sh.absarc(x1 + R, -z2 + R, R, -Math.PI / 2, -Math.PI, true);
+          sh.lineTo(x1, -z1 - R);
+          sh.absarc(x1 + R, -z1 - R, R, Math.PI, Math.PI / 2, true);
+          const geo = new THREE.ExtrudeGeometry(sh, { depth: y1 - y0, bevelEnabled: false, curveSegments: 14 });
+          geo.rotateX(-Math.PI / 2);
+          geo.translate(0, y0, 0);
+          const m = new THREE.Mesh(geo, mat);
+          m.castShadow = m.receiveShadow = true;
+          scene.add(m);
+          return m;
+        };
+        // fluted headboard wall: one corrugated sheet across the wall, capped by a slim oak ledge
+        {
+          const z1 = 6.4,
+            z2 = 17.65,
+            H = 5.3,
+            W = z2 - z1,
+            pitch = 0.11,
+            n = Math.round(W / pitch) * 8,
+            geo = new THREE.PlaneGeometry(W, H, n, 1),
+            p = geo.attributes.position,
+            uv = geo.attributes.uv;
+          for (let i = 0; i < p.count; i++) {
+            const u = p.getX(i) + W / 2;
+            p.setZ(i, 0.045 * Math.abs(Math.sin((Math.PI * u) / pitch)));
+            uv.setXY(i, (p.getY(i) + H / 2) / 3, u / 3); // the grain runs up the flutes
+          }
+          geo.computeVertexNormals();
+          geo.rotateY(-Math.PI / 2);
+          const m = new THREE.Mesh(geo, OAKC);
+          m.position.set(WX - 0.12, H / 2, (z1 + z2) / 2);
+          scene.add(m);
+          boxMesh(WX - 0.12, z1, WX, z2, 0, H, std(0x7d6448, 0.7)); // the panel body behind the flutes
+          uvBox(WX - 0.32, z1 - 0.05, WX, z2, H, H + 0.12, OAKC); // the ledge
+          boxMesh(WX - 0.3, z1, WX - 0.27, z2, H - 0.03, H, LED); // LED under the ledge, grazing the flutes
+          // the painting above, under a brass picture light
+          const art = makeTex(1024, 1, (c, s, r) => {
+            const h = s / 2; // painted in the top half: a 2:1 landscape
+            const sky = c.createLinearGradient(0, 0, 0, h * 0.55);
+            sky.addColorStop(0, "#c9c2ae");
+            sky.addColorStop(1, "#e9d7b0");
+            c.fillStyle = sky;
+            c.fillRect(0, 0, s, h);
+            blurred(c, s, 6, (b) => {
+              b.fillStyle = "rgba(150,160,150,0.55)"; // far hills
+              b.beginPath();
+              b.moveTo(0, h * 0.5);
+              for (let x = 0; x <= s; x += 32) b.lineTo(x, h * (0.42 + 0.06 * Math.sin(x * 0.012) + 0.03 * Math.sin(x * 0.04)));
+              b.lineTo(s, h * 0.6);
+              b.lineTo(0, h * 0.6);
+              b.fill();
+              b.fillStyle = "#7d8466"; // meadow
+              b.fillRect(0, h * 0.56, s, h * 0.44);
+              b.fillStyle = "rgba(220,214,190,0.9)"; // the river, catching the sky
+              b.beginPath();
+              b.moveTo(s * 0.35, h * 0.58);
+              b.bezierCurveTo(s * 0.5, h * 0.66, s * 0.3, h * 0.8, s * 0.55, h);
+              b.lineTo(s * 0.8, h);
+              b.bezierCurveTo(s * 0.55, h * 0.8, s * 0.65, h * 0.66, s * 0.45, h * 0.58);
+              b.fill();
+              for (let i = 0; i < 26; i++) {
+                // trees: dark rounded masses on the banks
+                const x = r() < 0.5 ? r() * s * 0.32 : s * (0.68 + r() * 0.32),
+                  y = h * (0.5 + r() * 0.15),
+                  rad = 14 + r() * 34;
+                b.fillStyle = `rgba(${48 + r() * 30},${58 + r() * 30},${40 + r() * 20},0.9)`;
                 b.beginPath();
-                b.ellipse(r() * n, r() * n, 40 + r() * 170, 30 + r() * 110, r() * 3, 0, Math.PI * 2);
+                b.ellipse(x, y, rad, rad * 1.2, 0, 0, Math.PI * 2);
                 b.fill();
               }
             });
-            blurred(c, n, 3, (b) => {
-              for (let i = 0; i < 180; i++) {
-                b.strokeStyle = r() < 0.5 ? `rgba(96,124,98,${0.05 + r() * 0.07})` : `rgba(26,40,31,${0.08 + r() * 0.12})`;
-                b.lineWidth = 6 + r() * 20;
-                const a = r() * Math.PI;
-                b.beginPath();
-                b.arc(r() * n, r() * n, 40 + r() * 130, a, a + 0.5 + r() * 0.9);
-                b.stroke();
-              }
-            });
-          }, 92),
-          color: 0xc4cbc2, // lit live (not baked), so it reads brighter than the walls by day: tone it down
-          roughness: 0.8, // venetian plaster: a soft sheen, but it must not mirror the sky
-        });
-        GREEN.envMapIntensity = 0.35;
-        GREEN.userData.noBake = GREEN.userData.noAO = true; // close to the wall: the light grid blotches it
-        uvBox(WX - 0.04, 3.5, WX, 17.75, 0, TOPY, GREEN);
-        // fluted brass panel behind the headboard
-        boxMesh(WX - 0.08, 10.95, WX - 0.04, 13.35, 0, TOPY, std(0x5a4126, 0.6));
-        for (let z = 11.02; z < 13.3; z += 0.12) {
-          const f = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, TOPY, 10, 1, false, 0, Math.PI), BRASS);
-          f.rotation.y = Math.PI; // the half-round faces the room
-          f.position.set(WX - 0.08, TOPY / 2, z);
-          scene.add(f);
+            for (let i = 0; i < 4000; i++) {
+              c.fillStyle = `rgba(${r() < 0.5 ? "255,250,235" : "60,50,40"},0.05)`;
+              c.fillRect(r() * s, r() * h, 2, 2);
+            }
+          }, 103);
+          art.repeat.set(1, 0.5);
+          art.offset.set(0, 0.5);
+          const AZ = BZ,
+            AW = 4.4,
+            AH = 2.2,
+            AY = 7.2;
+          boxMesh(WX - 0.1, AZ - AW / 2 - 0.08, WX, AZ + AW / 2 + 0.08, AY - AH / 2 - 0.08, AY + AH / 2 + 0.08, std(0x9a7a4c, 0.4, 0.6)); // slim gilt frame
+          const canvas = new THREE.Mesh(new THREE.PlaneGeometry(AW, AH), new THREE.MeshStandardMaterial({ map: art, roughness: 0.85 }));
+          canvas.rotation.y = -Math.PI / 2;
+          canvas.position.set(WX - 0.105, AY, AZ);
+          scene.add(canvas);
+          uvBox(WX - 0.5, AZ - 0.9, WX - 0.38, AZ + 0.9, AY + AH / 2 + 0.25, AY + AH / 2 + 0.37, L.brass); // picture light
+          boxMesh(WX - 0.5, AZ - 0.85, WX - 0.38, AZ + 0.85, AY + AH / 2 + 0.24, AY + AH / 2 + 0.25, LED);
+          uvBox(WX - 0.4, AZ - 0.04, WX, AZ + 0.04, AY + AH / 2 + 0.28, AY + AH / 2 + 0.34, L.brass); // its arm
         }
-        // arched niche lined with brass flutes, south of the bed
+        // cylinder glass sconces on the panel
+        for (const z of [7.6, 16.75]) {
+          uvBox(WX - 0.16, z - 0.09, WX - 0.12, z + 0.09, 3.7, 4.7, L.brass);
+          lcyl(g, 0.12, 0.12, 0.75, WX - 0.32, 4.2, z, glowMat(0xfff0d8, 1.3), 24);
+          for (const y of [3.8, 4.6]) lcyl(g, 0.13, 0.13, 0.04, WX - 0.32, y, z, L.brass, 24);
+        }
+        // the floating platform: fluted sides on a recessed plinth, a smooth top rim, glow beneath
+        const PX1 = 22.8,
+          PX2 = WX - 0.15,
+          PZ1 = 8.5,
+          PZ2 = 15.8;
+        roundSlab(PX1 + 0.6, PZ1 + 0.6, PX2 - 0.3, PZ2 - 0.6, 0.3, 0, 0.36, std(0x1e1712, 0.8)); // plinth
+        roundSlab(PX1, PZ1, PX2, PZ2, 0.5, 0.36, 1.22, fluted(0.11));
+        roundSlab(PX1 - 0.02, PZ1 - 0.02, PX2 + 0.02, PZ2 + 0.02, 0.52, 1.22, 1.32, OAKC);
+        colliders.push({ x1: PX1, z1: PZ1, x2: WX, z2: PZ2, y1: 0, y2: 1.32 });
         {
-          const z1 = 15.3,
-            z2 = 17.6,
-            cz = (z1 + z2) / 2,
-            R = (z2 - z1) / 2,
-            spring = 7.0; // where the arch springs
-          boxMesh(WX - 0.08, z1, WX - 0.04, z2, 0, spring, std(0x5a4126, 0.6));
-          const back = new THREE.Mesh(new THREE.CircleGeometry(R, 40, 0, Math.PI), std(0x5a4126, 0.6));
-          back.rotation.y = -Math.PI / 2;
-          back.position.set(WX - 0.08, spring, cz);
-          scene.add(back);
-          for (let z = z1 + 0.08; z < z2 - 0.05; z += 0.12) {
-            const top = spring + Math.sqrt(Math.max(0, R * R - (z - cz) ** 2)) - 0.06,
-              f = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, top, 10, 1, false, 0, Math.PI), BRASS);
-            f.rotation.y = Math.PI;
-            f.position.set(WX - 0.1, top / 2, z);
-            scene.add(f);
-          }
-          const pts = [[WX - 0.12, 0, z1], [WX - 0.12, spring, z1]];
-          for (let i = 1; i < 24; i++) {
-            const a = Math.PI - (i / 24) * Math.PI;
-            pts.push([WX - 0.12, spring + R * Math.sin(a), cz - R * Math.cos(a)]);
-          }
-          pts.push([WX - 0.12, spring, z2], [WX - 0.12, 0, z2]);
-          const edge = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), false, "centripetal", 0.1), 140, 0.04, 8), BRASS);
-          scene.add(edge);
+          // the light on the floor around the plinth: a soft ring that fades outwards (additive)
+          const M = 1.4,
+            w = PX2 - PX1 + 2 * M,
+            d = PZ2 - PZ1 + 2 * M,
+            tex = makeTex(512, 1, (c, n) => {
+              c.fillStyle = "#000";
+              c.fillRect(0, 0, n, n);
+              blurred(c, n, 14, (b) => {
+                b.strokeStyle = "#fff";
+                b.lineWidth = 34;
+                const ix = (M / w) * n,
+                  iz = (M / d) * n;
+                b.strokeRect(ix + 10, iz + 10, n - 2 * ix - 20, n - 2 * iz - 20);
+              });
+            }, 104);
+          tex.colorSpace = THREE.NoColorSpace;
+          const FLOOR_GLOW = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffc98e, emissiveIntensity: 1.1, emissiveMap: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+          FLOOR_GLOW.userData.noAO = true;
+          const glow = new THREE.Mesh(new THREE.PlaneGeometry(w, d), FLOOR_GLOW);
+          glow.rotation.x = -Math.PI / 2;
+          glow.position.set((PX1 + PX2) / 2, 0.065, (PZ1 + PZ2) / 2);
+          scene.add(glow);
         }
-        // slim brass wall light by the north nightstand
-        uvBox(WX - 0.12, 8.0, WX - 0.04, 8.22, 3.3, 6.1, BRASS);
-        boxMesh(WX - 0.125, 8.06, WX - 0.12, 8.16, 3.4, 6.0, LED);
-        // the bed
-        luxBed([23.4, 8.9, WX, 15.4], "W", F.linen, L.throwStripe, L.velvetCamel, { lumbar: false, tufted: true, cushions: [L.velvetCamel, L.linenFab, L.velvetCamel] });
-        nightstand([28.6, 7.2, 30.12, 8.6], false);
-        nightstand([28.6, 15.7, 30.12, 17.1], false);
-        for (let i = 0; i < 2; i++) lbox(g, 0.7, 0.08, 0.55, 29.36, 2.12 + i * 0.08, 7.9, [L.linenFab, L.charcoalFab][i]);
-        // brass ring chandelier: interlocking rings on slim rods, an LED inside each ring
-        {
-          const cx = 25.2,
-            cz = 12.15,
-            RING_LED = glowMat(0xffd2a0, 1.6);
-          for (const [dx, dz, y, r, tx, tz] of [
-            [0, 0, 7.7, 0.95, 0.08, 0],
-            [0.9, 0.6, 7.95, 0.75, -0.12, 0.1],
-            [-0.85, 0.7, 8.05, 0.7, 0.1, -0.15],
-            [0.5, -0.9, 7.85, 0.8, 0, 0.14],
-            [-0.6, -0.75, 7.6, 0.65, -0.1, -0.08],
-          ]) {
-            const ring = new THREE.Group();
-            ring.position.set(cx + dx, y, cz + dz);
-            ring.rotation.set(Math.PI / 2 + tx, 0, tz);
-            scene.add(ring);
-            ring.add(new THREE.Mesh(new THREE.TorusGeometry(r, 0.06, 10, 64), BRASS));
-            ring.add(new THREE.Mesh(new THREE.TorusGeometry(r - 0.045, 0.02, 6, 64), RING_LED));
-            boxMesh(cx + dx - 0.008, cz + dz - 0.008, cx + dx + 0.008, cz + dz + 0.008, y + 0.05, CEIL, BRASS);
-          }
-          lcyl(grp(cx, cz), 0.2, 0.2, 0.06, 0, CEIL - 0.03, 0, BRASS, 24); // ceiling canopy
+        luxBed([23.3, 8.9, WX - 0.25, 15.4], "W", F.linen, L.throwTaupe, OAKC, { lumbar: false, noHead: true, raised: 0.3, cushions: [L.greyFab, L.sandFab, L.greyFab] });
+        // rounded fluted nightstands with two drawers, on the floor
+        for (const [a, b] of [[6.75, 8.4], [15.95, 17.6]]) {
+          roundSlab(WX - 1.65, a, WX - 0.15, b, 0.32, 0, 2.0, fluted(0.07));
+          roundSlab(WX - 1.67, a - 0.02, WX - 0.13, b + 0.02, 0.34, 2.0, 2.08, OAKC);
+          for (const y of [0.15, 1.05]) boxMesh(WX - 1.67, a + 0.3, WX - 1.65, b - 0.3, y, y + 0.02, std(0x6e5a44, 0.7)); // drawer seams
+          colliders.push({ x1: WX - 1.65, z1: a, x2: WX, z2: b, y1: 0, y2: 2.08 });
         }
-        // bird of paradise: broad paddle leaves on long stems
-        {
-          const bx = 29.5,
-            bz = 5.6,
-            rr = rng(63),
-            p = grp(bx, bz);
-          lathe(p, [[0, 0], [0.36, 0], [0.5, 0.25], [0.52, 1.3], [0.47, 1.36], [0, 1.3]], 0, 0, 0, std(0x2b2a27, 0.5), 28);
-          for (let i = 0; i < 11; i++) {
-            const a = i * 2.4 + rr(),
-              lean = 0.15 + rr() * 0.35,
-              h = 3.2 + rr() * 2.0,
-              tip = [Math.cos(a) * lean * h * 0.5, 1.3 + h, Math.sin(a) * lean * h * 0.5];
-            tube(p, [[0, 1.3, 0], [tip[0] * 0.4, 1.3 + h * 0.5, tip[2] * 0.4], tip], 0.025, L.leaf2, 10);
-            const lf = new THREE.Mesh(LEAF_G, i % 2 ? L.leaf1 : L.leaf3);
-            lf.scale.set(0.28, 0.02, 0.95);
-            lf.position.set(tip[0] * 1.15, tip[1] + 0.7, tip[2] * 1.15);
-            lf.rotation.set(-Math.PI / 2 + lean * Math.sin(a), a, 0);
-            lf.lookAt(bx + tip[0] * 3, tip[1] + 3.5, bz + tip[2] * 3);
-            lf.rotateX(Math.PI / 2);
-            p.add(lf);
+        const T = 2.08,
+          nx = WX - 0.85;
+        // north: a white vase with olive branches and a candle; south: books and a bowl
+        lathe(g, [[0, 0], [0.12, 0], [0.22, 0.2], [0.2, 0.45], [0.1, 0.6], [0.11, 0.66], [0, 0.66]], nx, T, 7.35, L.ceramic, 24);
+        const rr = rng(105);
+        for (let b = 0; b < 5; b++) {
+          const a = b * 1.3 + rr(),
+            top = [nx + Math.cos(a) * 0.5, T + 1.5 + rr() * 0.5, 7.35 + Math.sin(a) * 0.5];
+          tube(g, [[nx, T + 0.6, 7.35], [(nx + top[0]) / 2, T + 1.1, (7.35 + top[2]) / 2], top], 0.008, L.trunk, 8);
+          for (let k = 0; k < 9; k++) {
+            const t = 0.3 + k * 0.08,
+              lf = new THREE.Mesh(LEAF_G, k % 2 ? L.leaf2 : L.leaf3);
+            lf.scale.set(0.035, 0.012, 0.12);
+            lf.position.set(nx + (top[0] - nx) * t, T + 0.6 + (top[1] - T - 0.6) * t, 7.35 + (top[2] - 7.35) * t);
+            lf.rotation.set(rr() - 0.5, rr() * 6, rr() - 0.5);
+            g.add(lf);
           }
-          colliders.push({ x1: bx - 0.55, z1: bz - 0.55, x2: bx + 0.55, z2: bz + 0.55, y1: 0, y2: 2 });
         }
+        lathe(g, [[0, 0], [0.1, 0], [0.1, 0.22], [0, 0.22]], nx - 0.1, T, 8.0, FIT.wax, 16);
+        for (let i = 0; i < 2; i++) lbox(g, 0.7, 0.08, 0.55, nx, T + 0.04 + i * 0.08, 16.6, [L.linenFab, L.oatFab][i]);
+        lathe(g, [[0, 0], [0.1, 0], [0.24, 0.1], [0.22, 0.11], [0.08, 0.02], [0, 0.02]], nx, T + 0.16, 16.6, L.ceramic, 22);
+        oliveTree(29.0, 5.4, 1.0, 106, L.ceramic);
       }
       mediaConsole([19.5, 8.4, 20.75, 12.9], "E");
       tv([19.5, 9.3, 19.65, 12.1]);
-      loungeChair(21.0, 5.75, "N", 2.2, L.velvetCamel);
-      loungeChair(23.3, 5.75, "N", 2.2, L.velvetCamel);
-      coffeeRound(22.15, 7.55, 0.4, 1.7, L.nero);
-      softRug([21.2, 8.0, 27.8, 16.6], "speckle", "#d6cab6", "#bfb19a", 35);
-      art(26, 17.75, "N", 3, 2, 5.2, 43, PAL.earth);
+      loungeChair(21.0, 5.75, "N", 2.2, L.boucle);
+      loungeChair(23.3, 5.75, "N", 2.2, L.boucle);
+      coffeeRound(22.15, 7.55, 0.4, 1.7, L.marble);
+      softRug([21.0, 6.9, 29.2, 17.2], "loop", "#ddd3c3", "#c9bda9", 35);
+      art(26, 17.75, "N", 3, 2, 5.2, 43, PAL.neutral);
 
       // ---- Toilet (Bedroom 1) ----
       wallWC(1.0, 21.1, "E");
@@ -5713,14 +5796,15 @@
           PZ2 = 69.35, // the plaster panel inside it
           BZ = (62.6 + 69.1) / 2, // bed centre
           g = grp(0, 0);
-        const WAL = new THREE.MeshStandardMaterial({ map: grainTex(30, 30, 44, 78), roughness: 0.5 });
+        const WAL = new THREE.MeshStandardMaterial({ map: grainTex(30, 30, 44, 78), roughness: 0.42 });
+        Object.assign(WAL, { bumpMap: WAL.map, bumpScale: 0.6 }); // open-grain walnut: the grain catches the daylight
         const PLASTER = new THREE.MeshStandardMaterial({
           map: makeTex(1024, 7, (c, n, r) => {
             c.fillStyle = "#e5dccb";
             c.fillRect(0, 0, n, n);
             blurred(c, n, 24, (b) => {
               for (let i = 0; i < 70; i++) {
-                b.fillStyle = r() < 0.5 ? `rgba(246,240,228,${0.3 + r() * 0.3})` : `rgba(196,180,156,${0.15 + r() * 0.2})`;
+                b.fillStyle = r() < 0.5 ? `rgba(246,240,228,${0.15 + r() * 0.15})` : `rgba(196,180,156,${0.08 + r() * 0.1})`;
                 b.beginPath();
                 b.ellipse(r() * n, r() * n, 40 + r() * 160, 30 + r() * 110, r() * 3, 0, Math.PI * 2);
                 b.fill();
@@ -5740,10 +5824,11 @@
               }
             });
           }, 88),
-          color: 0xddd4c5, // lit live, so toned down
+          color: 0xe8e0d2, // slightly toned, so the relief reads
           roughness: 0.95,
         });
-        PLASTER.userData.noBake = PLASTER.userData.noAO = true; // close to the wall: the light grid blotches it
+        Object.assign(PLASTER, { bumpMap: PLASTER.map, bumpScale: 2.5 }); // trowelled relief
+        PLASTER.userData.noAO = true; // baked like the walls around it, so it sits with them by day
         // walnut frame: side panels and a header, standing proud of the plaster
         uvBox(WX - 0.28, FZ1, WX, PZ1, 0, TOPY, WAL);
         uvBox(WX - 0.28, PZ2, WX, FZ2, 0, TOPY, WAL);
@@ -5753,7 +5838,7 @@
         // two cream relief canvases above the bed
         for (const [s, seed] of [[-1, 89], [1, 90]]) {
           const tex = makeTex(512, 1, (c, n, r) => {
-            c.fillStyle = "#ebe3d4";
+            c.fillStyle = "#e2d7c4";
             c.fillRect(0, 0, n, n);
             for (let i = 0; i < 2500; i++) {
               c.fillStyle = `rgba(${r() < 0.5 ? "255,252,244" : "190,176,152"},${0.15 + r() * 0.2})`;
@@ -5778,7 +5863,7 @@
             c.ellipse(n * (s > 0 ? 0.7 : 0.3), n * 0.75, n * 0.16, n * 0.1, 0.3, 0, Math.PI * 2);
             c.fill();
           }, seed);
-          const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 });
+          const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, bumpMap: tex, bumpScale: 4 }); // the shapes stand out in relief
           boxMesh(WX - 0.24, BZ + s * 1.33 - 1.18, WX - 0.1, BZ + s * 1.33 + 1.18, 4.6, 7.6, m);
         }
         // floating walnut platform with rounded corners (built in plan, extruded up)
@@ -5801,7 +5886,7 @@
           geo.translate(0, 0.36, 0);
           const map = grainTex(30, 30, 44, 79);
           map.repeat.set(1 / 3, 1 / 3);
-          const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, roughness: 0.5 }));
+          const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map, roughness: 0.42, bumpMap: map, bumpScale: 0.6 }));
           m.castShadow = m.receiveShadow = true;
           scene.add(m);
           boxMesh(x1 + 0.9, z1 + 0.7, x2 - 0.3, z2 - 0.7, 0, 0.36, std(0x1e1712, 0.8)); // recessed plinth
@@ -5883,10 +5968,10 @@
       tv([17.375, 62.4, 17.525, 65.2]);
       bookshelf([17.375, 54.3, 18.6, 58.9], "E", 8.2, 6);
       // olive trees in stone urns: a twisting trunk and clouds of small silvery leaves (instanced)
-      const oliveTree = (x, z, s, seed) => {
+      function oliveTree(x, z, s, seed, potMat = std(0xb9ab95, 0.95)) {
         const rr = rng(seed),
           g = grp(x, z);
-        lathe(g, [[0, 0], [0.42, 0], [0.62, 0.35], [0.66, 0.9], [0.55, 1.45], [0.5, 1.5], [0.46, 1.42], [0, 1.4]].map(([a, b]) => [a * s, b * s]), 0, 0, 0, std(0xb9ab95, 0.95), 32);
+        lathe(g, [[0, 0], [0.42, 0], [0.62, 0.35], [0.66, 0.9], [0.55, 1.45], [0.5, 1.5], [0.46, 1.42], [0, 1.4]].map(([a, b]) => [a * s, b * s]), 0, 0, 0, potMat, 32);
         const top = 1.45 * s,
           tips = [];
         for (let b = 0; b < 4; b++) {
@@ -5917,7 +6002,7 @@
           g.add(im);
         }
         colliders.push({ x1: x - 0.66 * s, z1: z - 0.66 * s, x2: x + 0.66 * s, z2: z + 0.66 * s, y1: 0, y2: 2 });
-      };
+      }
       oliveTree(27.35, 71.0, 1.0, 61);
       oliveTree(18.2, 70.8, 0.95, 62);
       softRug([19.9, 60.4, 28.6, 71.2], "jute", "#b99c74", "#8d7152", 59);
@@ -6654,8 +6739,8 @@
           }
         }
         // heavy drapes on their own track in front of the sheers, gathered at the sides: taupe in
-        // Bedroom 1, camel in Bedroom 2
-        const camel = fabric(0x9a7b55, 0.95);
+        // Bedroom 1, soft beige in Bedroom 2
+        const camel = fabric(0xbfae95, 0.95); // Bedroom 2: soft beige
         for (const [base, t1, t2, z, panels] of [
           [L.taupeFab, 3.2, 12.95, 0.6, [[3.25, 4.95, 3], [11.25, 12.9, 7]]],
           [camel, 19.6, 30.4, 4.1, [[19.65, 21.2, 4], [28.8, 30.35, 8]]],
@@ -7514,12 +7599,15 @@
           ],
         },
         {
-          n: "Bedroom 2 wall light and chandelier",
+          n: "Bedroom 2 sconces, panel and bed glow",
           room: "b2",
           w: 0.45,
           pick: [
-            [30.377, 4.7, 8.11, 0.3], // brass wall light
-            [25.2, 7.85, 12.15, 1.9], // LEDs inside the chandelier rings
+            [30.18, 4.2, 7.6, 0.3], // glass sconces
+            [30.18, 4.2, 16.75, 0.3],
+            [30.215, 5.285, 12.025, 0.3], // LED under the panel ledge
+            [30.06, 8.545, 12.15, 0.3], // picture light
+            [26.575, 0.065, 12.15, 0.3], // glow on the floor around the bed
           ],
         },
         {
