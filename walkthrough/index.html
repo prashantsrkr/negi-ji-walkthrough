@@ -3614,48 +3614,141 @@
       bookshelf([19.6, 18.5, 26.45, 19.9], "S", 7.5, 5, "store");
       bookshelf([25.1, 19.9, 26.54, 23.2], "W", 7.5, 5, "store");
 
-      // ---- Lobby: entry console, sideboard, dining ----
-      uvBox(10.5, 19.2, 11.6, 22.8, 2.6, 2.75, L.marble);
-      uvBox(10.5, 19.3, 11.5, 22.7, 0.5, 0.6, L.walnut);
-      for (const [a, b] of [
-        [10.55, 19.25],
-        [11.5, 19.25],
-        [10.55, 22.7],
-        [11.5, 22.7],
-      ])
-        boxMesh(a, b, a + 0.05, b + 0.05, 0, 2.6, L.brass);
-      colliders.push({
-        x1: 10.5,
-        z1: 19.2,
-        x2: 11.6,
-        z2: 22.8,
-        y1: 0,
-        y2: 2.75,
-      });
+      // ---- Lobby west wall: a crockery & pantry unit and a wash-basin vanity (after the reference) ----
       {
-        const m = new THREE.Mesh(
-          new THREE.CylinderGeometry(1.4, 1.4, 0.05, 48),
-          L.mirror,
-        );
-        m.rotation.z = Math.PI / 2;
-        m.position.set(10.53, 4.7, 21.0);
-        scene.add(m);
-        const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(1.42, 0.05, 8, 48),
-          L.brass,
-        );
-        ring.rotation.y = Math.PI / 2;
-        ring.position.set(10.56, 4.7, 21.0);
-        scene.add(ring);
+        const W0 = 10.5, // the wall; both units face +X into the lobby
+          LACQ = std(0xd3cabd, 0.5), // greige matte lacquer
+          BRONZE = std(0x2b241e, 0.38, 0.6),
+          SHELF_GLASS = new THREE.MeshStandardMaterial({ color: 0xe6f0ec, roughness: 0.05, transparent: true, opacity: 0.28, depthWrite: false }),
+          CHINA = std(0xf4f1ea, 0.22),
+          LED = glowMat(0xffd2a0, 1.3),
+          PULL = std(0xc9a25b, 0.3, 1), // brass pulls and tap, reflecting the room
+          g = grp(0, 0);
+        localReflect(PULL, 12.5, 24.5);
+        const flutes = (z1, z2, y1, y2) => {
+          for (let z = z1 + 0.03; z < z2 - 0.06; z += 0.13) boxMesh(W0, z, W0 + 0.07, z + 0.09, y1, y2, L.teak);
+        };
+        // -- crockery & pantry unit: base cabinets, stone top, fluted splash, lit glass display cabinets --
+        const z1 = 23.7,
+          z2 = 28.7,
+          zc = (z1 + z2) / 2;
+        boxMesh(W0, z1, W0 + 1.45, z2, 0, 0.3, L.blackMetal); // recessed plinth
+        uvBox(W0, z1, W0 + 1.58, z2, 0.3, 2.85, LACQ);
+        const bays = [[z1, z1 + 1.62], [z1 + 1.62, z2 - 1.62], [z2 - 1.62, z2]];
+        for (const [a, b] of [bays[0], bays[2]]) {
+          boxMesh(W0 + 1.58, a + 0.015, W0 + 1.62, b - 0.015, 0.33, 2.82, LACQ); // door
+          boxMesh(W0 + 1.62, (a + b) / 2 - 0.28, W0 + 1.66, (a + b) / 2 + 0.28, 2.5, 2.54, PULL); // pull
+        }
+        for (let i = 0; i < 3; i++) {
+          const y0 = 0.33 + i * 0.83;
+          boxMesh(W0 + 1.58, bays[1][0] + 0.015, W0 + 1.62, bays[1][1] - 0.015, y0, y0 + 0.8, LACQ); // drawer
+          boxMesh(W0 + 1.62, zc - 0.28, W0 + 1.66, zc + 0.28, y0 + 0.55, y0 + 0.59, PULL);
+        }
+        uvBox(W0, z1 - 0.03, W0 + 1.68, z2 + 0.03, 2.85, 3.0, L.marble);
+        colliders.push({ x1: W0, z1, x2: W0 + 1.68, z2, y1: 0, y2: 3.0 });
+        flutes(z1, z2, 3.0, 4.8);
+        boxMesh(W0 + 1.05, z1 + 0.05, W0 + 1.12, z2 - 0.05, 4.775, 4.8, LED); // washes the flutes
+        // display cabinets: two bays of glass doors in bronze frames, lit shelves
+        const D = 1.2,
+          yb = 4.8,
+          yt = 8.6,
+          shelfY = [yb + 0.08, 6.05, 7.3];
+        uvBox(W0, z1, W0 + 0.05, z2, yb, yt, L.teak); // back
+        uvBox(W0, z1, W0 + D, z2, yb, yb + 0.08, L.teak);
+        uvBox(W0, z1, W0 + D, z2, yt - 0.08, yt, L.teak);
+        for (const z of [z1, zc - 0.03, z2 - 0.06]) uvBox(W0, z, W0 + D, z + 0.06, yb, yt, L.teak);
+        uvBox(W0, z1, W0 + D, z2, yt, CEIL, LACQ); // filler to the ceiling
+        for (const y of shelfY.slice(1)) boxMesh(W0 + 0.05, z1 + 0.06, W0 + D - 0.08, z2 - 0.06, y - 0.03, y, SHELF_GLASS);
+        for (const z of [z1 + 0.06, zc - 0.03, zc + 0.03, z2 - 0.06]) boxMesh(W0 + D - 0.12, z - 0.015, W0 + D - 0.09, z + 0.015, yb + 0.1, yt - 0.1, LED); // side strips
+        for (const zz of [(z1 + zc) / 2, (zc + z2) / 2]) {
+          const s = lcyl(g, 0.09, 0.09, 0.02, W0 + 0.6, yt - 0.09, zz, LED, 16); // downlights
+          s.position.z = zz;
+        }
+        // glass doors
+        const bw = (z2 - z1) / 4;
+        for (let k = 0; k < 4; k++) {
+          const a = z1 + k * bw,
+            b = a + bw,
+            xf = W0 + D;
+          boxMesh(xf, a + 0.005, xf + 0.05, a + 0.06, yb, yt, BRONZE);
+          boxMesh(xf, b - 0.06, xf + 0.05, b - 0.005, yb, yt, BRONZE);
+          boxMesh(xf, a + 0.005, xf + 0.05, b - 0.005, yb, yb + 0.06, BRONZE);
+          boxMesh(xf, a + 0.005, xf + 0.05, b - 0.005, yt - 0.06, yt, BRONZE);
+          boxMesh(xf + 0.015, a + 0.06, xf + 0.035, b - 0.06, yb + 0.06, yt - 0.06, M.glass);
+        }
+        // the fine things inside
+        const plates = (x, y, z, n, r = 0.36) => {
+          for (let i = 0; i < n; i++) lcyl(g, r, r * 0.92, 0.025, x, y + 0.015 + i * 0.03, z, CHINA, 28);
+        };
+        const uprightPlate = (y, z, r = 0.42) => {
+          const p = lcyl(g, r, r, 0.03, W0 + 0.12, y + r + 0.02, z, CHINA, 32);
+          p.rotation.z = Math.PI / 2 - 0.12;
+        };
+        const gingerJar = (y, z, m) => lathe(g, [[0, 0], [0.12, 0], [0.2, 0.14], [0.21, 0.32], [0.12, 0.48], [0.13, 0.52], [0.06, 0.6], [0, 0.62]], W0 + 0.55, y, z, m, 24);
+        const wineGlass = (y, z) => lathe(g, [[0, 0], [0.08, 0], [0.08, 0.012], [0.012, 0.03], [0.012, 0.22], [0.07, 0.28], [0.085, 0.4], [0.075, 0.5], [0, 0.32]], W0 + 0.6, y, z, GLOBE_GLASS, 18);
+        const carafe = (y, z, h) => lathe(g, [[0, 0], [0.16, 0], [0.18, h * 0.35], [0.06, h * 0.75], [0.05, h], [0, h * 0.85]], W0 + 0.55, y, z, GLOBE_GLASS, 22);
+        // bay 1
+        plates(W0 + 0.55, shelfY[0], z1 + 0.6, 7);
+        gingerJar(shelfY[0], z1 + 1.35, CHINA);
+        gingerJar(shelfY[0], z1 + 1.9, L.ceramicDark);
+        uprightPlate(shelfY[1], z1 + 0.6);
+        uprightPlate(shelfY[1], z1 + 1.7);
+        lathe(g, [[0, 0], [0.16, 0], [0.26, 0.16], [0.24, 0.16], [0.14, 0.02], [0, 0.02]], W0 + 0.6, shelfY[1], z1 + 1.15, CHINA, 24); // bowl
+        carafe(shelfY[2], z1 + 0.7, 0.75);
+        lathe(g, [[0, 0], [0.1, 0], [0.18, 0.25], [0.12, 0.5], [0.07, 0.62], [0, 0.62]], W0 + 0.55, shelfY[2], z1 + 1.5, PULL, 24); // brass urn
+        // bay 2
+        plates(W0 + 0.55, shelfY[0], zc + 0.55, 6, 0.4);
+        for (let i = 0; i < 3; i++) lathe(g, [[0, 0], [0.12, 0], [0.2, 0.14], [0.18, 0.14], [0.1, 0.02], [0, 0.02]], W0 + 0.55, shelfY[0] + i * 0.12, zc + 1.6, CHINA, 22); // stacked bowls
+        for (let i = 0; i < 5; i++) wineGlass(shelfY[1], zc + 0.35 + i * 0.4);
+        carafe(shelfY[2], zc + 0.6, 0.8);
+        carafe(shelfY[2], zc + 1.2, 0.6);
+        lathe(g, [[0, 0], [0.14, 0], [0.16, 0.3], [0.1, 0.42], [0.13, 0.52], [0, 0.5]], W0 + 0.55, shelfY[2], zc + 1.85, CHINA, 22); // teapot body
+        // -- wash-basin vanity: fluted panel, backlit oval mirror, vessel basin, brass tap --
+        const zA = 19.35,
+          zB = 22.75,
+          zm = (zA + zB) / 2;
+        flutes(zA, zB, 2.9, 8.6);
+        boxMesh(W0 + 0.07, zA, W0 + 0.12, zB, 8.56, 8.6, LED);
+        boxMesh(W0, zA, W0 + 1.42, zB, 0, 0.3, L.blackMetal);
+        uvBox(W0, zA, W0 + 1.55, zB, 0.3, 2.75, LACQ);
+        for (const [a, b] of [[zA, zm], [zm, zB]]) boxMesh(W0 + 1.55, a + 0.015, W0 + 1.59, b - 0.015, 0.33, 2.72, LACQ);
+        for (const s of [-1, 1]) boxMesh(W0 + 1.59, zm + s * 0.12 - 0.02, W0 + 1.63, zm + s * 0.12 + 0.02, 1.7, 2.4, PULL);
+        uvBox(W0, zA - 0.02, W0 + 1.65, zB + 0.02, 2.75, 2.9, L.marble);
+        colliders.push({ x1: W0, z1: zA, x2: W0 + 1.65, z2: zB, y1: 0, y2: 2.9 });
+        vessel(g, W0 + 0.95, 2.9, zm, 0.6, 0.42, L.ceramic);
+        lcyl(g, 0.06, 0.07, 0.08, W0 + 0.32, 2.94, zm, PULL, 16);
+        tube(g, [[W0 + 0.32, 2.9, zm], [W0 + 0.32, 3.75, zm], [W0 + 0.4, 3.98, zm], [W0 + 0.62, 4.0, zm], [W0 + 0.74, 3.85, zm]], 0.035, PULL, 32);
+        lbox(g, 0.03, 0.03, 0.24, W0 + 0.32, 3.2, zm + 0.12, PULL).rotation.x = 0.4;
+        pumpBottle(g, W0 + 0.4, 2.9, zA + 0.45, FIT.amber, 0.38, 0.085);
+        plant(W0 + 0.42, zB - 0.4, "small", 0.42, 2.9, L.potStone, false);
+        // oval (stadium) mirror with a glowing halo behind it
+        const stadium = (w, h) => {
+          const s = new THREE.Shape(),
+            r = w / 2;
+          s.moveTo(-r, -h / 2 + r);
+          s.lineTo(-r, h / 2 - r);
+          s.absarc(0, h / 2 - r, r, Math.PI, 0, true);
+          s.lineTo(r, -h / 2 + r);
+          s.absarc(0, -h / 2 + r, r, 0, Math.PI, true);
+          return s;
+        };
+        const flat = (shape, d) => {
+          const geo = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, curveSegments: 32 });
+          geo.rotateY(Math.PI / 2); // faces +X
+          return geo;
+        };
+        const halo = new THREE.Mesh(flat(stadium(1.82, 3.42), 0.02), glowMat(0xffd2a0, 1.6));
+        halo.position.set(W0 + 0.08, 5.6, zm);
+        scene.add(halo);
+        const mirror = new THREE.Mesh(flat(stadium(1.65, 3.25), 0.04), L.mirror);
+        mirror.position.set(W0 + 0.1, 5.6, zm);
+        scene.add(mirror);
+        // hand towel on a brass ring between the vanity and the pantry
+        const tg = grp(W0, 23.22, FACE.E);
+        lcyl(tg, 0.05, 0.05, 0.1, 0, 4.6, 0.05, PULL, 12).rotation.x = Math.PI / 2;
+        hangTowel(tg, 0.55, 1.1, 0.05, 0, 4.55, 0.13, 0, L.oatFab, { r: 0.03, T: 0.025, fold: 0.04, seed: 31 });
       }
-      tableLamp(10.95, 2.75, 19.9);
-      {
-        const g = grp(10.95, 22.0);
-        lcyl(g, 0.18, 0.25, 1.0, 0, 3.25, 0, L.ceramicDark, 16);
-      }
-      plant(11.1, 23.35, "fiddle", 0.9);
-      mediaConsole([10.5, 24.0, 12.0, 28.0], "E", 2.6);
-      art(10.5, 26.0, "E", 3.2, 2.4, 5.4, 45, PAL.warm);
+      // ---- Lobby: dining ----
       uvBox(12.9, 29.4, 16.7, 37.4, 2.45, 2.6, L.marble); // stone dining table
       uvBox(13.8, 30.6, 15.8, 31.6, 0, 2.45, L.walnut);
       uvBox(13.8, 35.2, 15.8, 36.2, 0, 2.45, L.walnut);
@@ -5689,10 +5782,19 @@
           pick: [[19.0, 5.35, 40.9, 0.8]],
         },
         {
-          n: "Entry console lamp",
+          n: "Vanity mirror light",
           room: "entry",
           w: 0.4,
-          pick: [[10.95, 4.15, 19.9, 0.8]],
+          pick: [[10.6, 6.0, 21.05, 2.8]], // the oval mirror's halo and the LED over the fluted panel
+        },
+        {
+          n: "Crockery unit lights",
+          room: "dining",
+          w: 0.25,
+          pick: [
+            [10.9, 6.2, 24.95, 3.1],
+            [10.9, 6.2, 27.45, 3.1],
+          ],
         },
         {
           n: "Corridor downlights",
@@ -6752,8 +6854,8 @@
         { id: "ceramic_vase_03", at: [16.35, 61.6], y: "top" },
         { id: "ceramic_vase_02", at: [16.35, 57.8], y: "top", s: 0.9 },
         { id: "ceramic_vase_01", at: [18.0, 65.75], y: "top" },
-        { id: "ceramic_vase_04", at: [11.25, 24.6], y: "top" },
-        { id: "carved_wooden_plate", at: [11.25, 26.6], y: "top", yaw: 1 },
+        { id: "ceramic_vase_04", at: [11.35, 28.15], y: 3.0 }, // crockery unit counter
+        { id: "carved_wooden_plate", at: [11.4, 26.2], y: 3.0, yaw: 1 },
         // dining table
         { id: "ceramic_vase_01", at: [15.95, 36.55], y: 2.6, s: 0.9 },
         { id: "ceramic_vase_03", at: [15.6, 36.85], y: 2.6, s: 0.85 },
@@ -6764,7 +6866,7 @@
         { id: "lemon", at: [26.5, 24.8], y: 2.9, lift: 0.05, yaw: 1.5 },
         { id: "ceramic_vase_02", at: [27.1, 24.2], y: 2.9, s: 0.8 },
         // entry console: a row of books between the lamp and the vase
-        { id: "book_encyclopedia_set_01", at: [10.98, 20.95], y: 2.75, yaw: Math.PI / 2, s: 0.7 },
+        { id: "book_encyclopedia_set_01", at: [11.1, 24.4], y: 3.0, yaw: Math.PI / 2, s: 0.7 },
         // pooja: brass vases
         { id: "brass_vase_01", at: [15.2, 3.85], y: 2.62, s: 0.6 },
         { id: "brass_vase_02", at: [17.55, 3.85], y: 2.62, s: 0.6 },
