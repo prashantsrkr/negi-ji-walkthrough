@@ -21,6 +21,7 @@ walkthrough/
     CREDITS.md        source of every model (Poly Haven; all CC0)
   tools/bake/         the light-baking tool (not needed on the server)
   tools/assets/       downloads the texture sets and models and encodes them (not needed on the server)
+  tools/smoke/         headless smoke test of a built site (the Pages workflow runs it before deploying)
   tools/stamp-versions.mjs   writes content hashes into a deployed copy of index.html
 ```
 
@@ -121,6 +122,35 @@ npm run bake                       # a few minutes; npm run bake:quick for a fas
 
 The tool opens the page headlessly, reads the exact geometry and lights, traces rays on every
 CPU core and rewrites `lightmaps/`. Furniture moves or theme changes do not need a re-bake.
+
+## Loading
+
+The walk-through is usable at once with its generated finishes; the baked lighting, texture sets
+and models arrive in the background and each one is applied the moment it lands:
+
+- **Nearest first.** Models load three at a time, always the one closest to where you are standing
+  next, so the room you are in fills in first (walk somewhere else and the order follows you).
+  Texture sets load the active theme's first, then the relief and terrace sets, then the other theme.
+- **Progress pill.** Under the time-of-day bar: what is still loading and how far along it is
+  (by bytes), then "All finishes loaded" before it fades. A file that fails is reported there and
+  its piece keeps its generated version.
+- **Status for tests.** `walkthroughStatus()` in the browser console returns
+  `{ bake, textures: "13/13", models: "58/58", pending, failed, done }`.
+
+## Smoke test before every deploy
+
+The Pages workflow builds the site, stamps the versions, then runs `tools/smoke` on the result. It
+serves the folder, opens it in headless Chromium (software WebGL) as a desktop and as a phone, waits
+for everything to load and fails the deploy on any page or console error, missing or failed file,
+stale bake, asset that did not load, or asset requested without its version. folioi.in then keeps
+the last good version; the run keeps screenshots of both passes. To run it yourself:
+
+```bash
+cd walkthrough/tools/smoke
+npm ci
+npx playwright install --with-deps chromium   # first time only
+node smoke.mjs ../..          # the working folder; or a built, stamped copy
+```
 
 ## KTX2 textures
 

@@ -25,6 +25,8 @@ exterior, garden and hills.
   folded sheets, throws and pillows; a printed spine on every book
 - Window glass and mirrors that reflect the room (and the sky from outside); kitchen and
   bathroom fittings, towels and toiletries
+- Background loading, nearest room first, with a progress pill; every deploy is smoke-tested in a
+  headless browser first and blocked on any error
 - Phones and tablets: drag to look, on-screen arrows, large buttons along the bottom (a lighter
   version: no photo textures, models or bloom)
 

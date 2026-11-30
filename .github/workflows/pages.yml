@@ -39,6 +39,26 @@ jobs:
       - name: Stamp asset versions
         run: node walkthrough/tools/stamp-versions.mjs _site
 
+      # Load the built site in headless Chromium before publishing it: any page or console error,
+      # missing file, stale bake or asset that does not load stops the deploy (folioi.in keeps
+      # the last good version). Screenshots of both passes are kept with the run.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Smoke test the site
+        working-directory: walkthrough/tools/smoke
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          node smoke.mjs ../../../_site
+      - name: Keep smoke-test screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-screenshots
+          path: walkthrough/tools/smoke/smoke-*.png
+          if-no-files-found: ignore
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

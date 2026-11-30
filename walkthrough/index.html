@@ -239,6 +239,39 @@
       #tourStart:hover {
         background: rgba(224, 164, 88, 0.12);
       }
+      #loadPill {
+        position: fixed;
+        top: 60px; /* under the time-of-day bar */
+        left: 50%;
+        transform: translateX(-50%);
+        display: none;
+        align-items: center;
+        gap: 10px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: var(--panel);
+        color: var(--ink);
+        font-size: 12px;
+        white-space: nowrap;
+        pointer-events: none;
+        z-index: 6;
+        transition: opacity 0.6s;
+      }
+      #loadPill i {
+        display: block;
+        width: 90px;
+        height: 3px;
+        border-radius: 2px;
+        background: rgba(255, 255, 255, 0.18);
+        overflow: hidden;
+      }
+      #loadPill b {
+        display: block;
+        width: 0;
+        height: 100%;
+        background: var(--accent);
+        transition: width 0.3s;
+      }
       #toast {
         position: fixed;
         left: 50%;
@@ -411,6 +444,9 @@
           width: auto;
           min-width: 0;
         }
+        #loadPill {
+          top: calc(52px + env(safe-area-inset-top, 0px));
+        }
         #todLabel {
           min-width: 0;
         }
@@ -562,6 +598,7 @@
     </button>
     <button id="roomTourBtn" title="Glide through every room (T)">Start tour</button>
     <div id="toast"></div>
+    <div id="loadPill" role="status" aria-live="polite"><span id="loadTxt">Loading</span><i><b id="loadBar"></b></i></div>
     <div id="roomCap"><b></b><span></span><small></small></div>
     <div id="fade"></div>
     <div id="styles" role="group" aria-label="Interior style">
@@ -1743,7 +1780,7 @@
         g.rotation.y = ry;
         g.updateMatrixWorld(true);
         g.userData.replace = true;
-        REPLACE.push({ g, id, fit, box, dx, dz });
+        REPLACE.push({ g, id, fit, box, dx, dz, wbox: new THREE.Box3().setFromObject(g) });
         return g;
       }
       const PLANT_MODEL = {
@@ -6080,6 +6117,7 @@
         // feet per UV unit that each surface was built with (its generated texture's scale)
         ft: { floorWood: 6, floorStone: 4, floorBath: 4, joinery: 3, stone: 4, bathStone: 4 },
         cache: new Map(),
+        count: 0,
       };
       function photoTex(id, map, repeat) {
         const key = `${id}/${map}/${repeat.toFixed(4)}`;
@@ -6093,7 +6131,14 @@
       }
       function photoApply(m, id, slotFt, tint) {
         const s = PHOTO.sets[id];
-        if (!s) return;
+        if (!s) {
+          // not loaded (yet): drop maps left from another theme's set; the generated finish shows
+          if (m.normalMap || m.roughnessMap) {
+            m.normalMap = m.roughnessMap = null;
+            m.needsUpdate = true;
+          }
+          return;
+        }
         const r = slotFt / s.sizeFt,
           before = `${!!m.normalMap}${!!m.roughnessMap}`;
         if (s.tex.color) m.map = photoTex(id, "color", r);
@@ -6114,40 +6159,134 @@
         }
         m.needsUpdate = true;
       }
+      /* ---------- background loading: progress pill and status ----------
+         Lighting, textures and models load after the page is usable. Each file is an item; the pill
+         at the top shows what is still arriving and how far along it is, then fades out.
+         window.walkthroughStatus() reports the same for tests (tools/smoke). */
+      const LOAD = { items: [], ui: 0, hideAt: 0 };
+      function loadItem(group) {
+        const it = { group, f: 0, done: false, ok: null };
+        LOAD.items.push(it);
+        loadUI();
+        return it;
+      }
+      function loadProgress(it, e) {
+        if (e && e.lengthComputable && e.total > 0) it.f = Math.min(0.99, e.loaded / e.total);
+        loadUI();
+      }
+      function loadDone(it, ok = true) {
+        if (it.done) return;
+        it.done = true;
+        it.ok = ok;
+        it.f = 1;
+        loadUI();
+      }
+      // promise wrapper for three.js loaders that reports byte progress to an item
+      const loadWith = (loader, url, it) =>
+        new Promise((resolve, reject) => loader.load(url, resolve, (e) => loadProgress(it, e), reject));
+      function loadUI() {
+        if (LOAD.ui) return;
+        LOAD.ui = requestAnimationFrame(() => {
+          LOAD.ui = 0;
+          const pill = document.getElementById("loadPill"),
+            items = LOAD.items;
+          if (!pill || !items.length) return;
+          const pending = items.filter((i) => !i.done),
+            failed = items.filter((i) => i.ok === false).length,
+            frac = items.reduce((a, i) => a + i.f, 0) / items.length;
+          pill.style.display = "flex";
+          pill.style.opacity = "1";
+          document.getElementById("loadBar").style.width = `${Math.round(frac * 100)}%`;
+          const txt = document.getElementById("loadTxt");
+          if (pending.length) {
+            const groups = [...new Set(pending.map((i) => i.group))];
+            txt.textContent = `Loading ${groups.join(" & ")} · ${Math.round(frac * 100)}%`;
+            return;
+          }
+          txt.textContent = failed ? "Some finishes could not load" : "All finishes loaded";
+          clearTimeout(LOAD.hideAt);
+          LOAD.hideAt = setTimeout(() => {
+            pill.style.opacity = "0";
+            setTimeout(() => (pill.style.display = "none"), 700);
+          }, failed ? 5000 : 1800);
+        });
+      }
+      window.walkthroughStatus = () => ({
+        bake: bakeOn,
+        textures: PHOTO.sets ? `${Object.keys(PHOTO.sets).length}/${PHOTO.count}` : "off",
+        models: MODELS_STATE.total ? `${MODELS_STATE.placed}/${MODELS_STATE.total}` : "off",
+        pending: LOAD.items.filter((i) => !i.done).length,
+        failed: LOAD.items.filter((i) => i.ok === false).length,
+        done: LOAD.items.every((i) => i.done),
+      });
+      // a small work queue: up to `n` jobs at a time, always starting the one with the lowest score now
+      async function priorityQueue(keys, n, score, job) {
+        const left = [...keys];
+        const worker = async () => {
+          while (left.length) {
+            let best = 0;
+            for (let i = 1; i < left.length; i++) if (score(left[i]) < score(left[best])) best = i;
+            await job(left.splice(best, 1)[0]);
+          }
+        };
+        await Promise.all(Array.from({ length: Math.min(n, left.length) }, worker));
+      }
       async function loadPhotoTextures() {
         if (IS_TOUCH || /[?&]bake\b/.test(location.search)) return; // phones stay light; the bake must be repeatable
+        const manItem = loadItem("textures");
         try {
           const res = await fetchAsset("textures/textures.json");
           if (!res.ok) throw new Error(`textures.json ${res.status}`);
           const man = await res.json(),
             tl = ktx2Loader(),
-            sets = {};
-          await Promise.all(
-            Object.entries(man.sets).map(async ([id, s]) => {
+            ids = Object.keys(man.sets),
+            items = new Map(ids.map((id) => [id, Object.keys(man.sets[id].maps).map(() => loadItem("textures"))]));
+          PHOTO.sets = {};
+          PHOTO.count = ids.length;
+          loadDone(manItem);
+          // what is on screen first: the active theme's sets, then the relief and terrace sets, then the rest
+          const RELIEF = ["plaster", "linen", "leather", "terracotta"];
+          const score = (id) => (Object.values(PHOTO.slots[styleKey || "original"]).includes(id) ? 0 : RELIEF.includes(id) ? 1 : 2);
+          await priorityQueue(ids, 4, score, async (id) => {
+            const s = man.sets[id],
+              its = items.get(id);
+            try {
               const tex = {};
               await Promise.all(
-                Object.entries(s.maps).map(async ([m, file]) => {
-                  const t = await tl.loadAsync(av("textures/" + file)); // stored bottom-up, so no flip is needed
+                Object.entries(s.maps).map(async ([m, file], k) => {
+                  const t = await loadWith(tl, av("textures/" + file), its[k]); // stored bottom-up, so no flip is needed
                   t.wrapS = t.wrapT = THREE.RepeatWrapping;
                   t.anisotropy = maxAniso;
                   t.colorSpace = m === "color" ? THREE.SRGBColorSpace : THREE.NoColorSpace;
                   tex[m] = t;
+                  loadDone(its[k]);
                 }),
               );
-              sets[id] = { ...s, tex };
-            }),
-          );
-          PHOTO.sets = sets;
-          photoApply(floorMat.terr, "terracotta", 4); // outside sitting area and rear balcony
-          const plasterRepeat = 1 / sets.plaster.sizeFt; // painted surfaces carry UVs in feet
-          for (const m of PLASTER_MATS) relief(m, "plaster", plasterRepeat, m.userData.outdoor || m === M.ext ? 0.5 : 0.3);
-          for (const m of SOFT_MATS) if (m !== L.leather) relief(m, "linen", 6, 0.45);
-          relief(L.leather, "leather", 3, 0.7, true);
-          applyStyle(styleKey, true);
-          mirrorsDirty = true;
+              PHOTO.sets[id] = { ...s, tex };
+              photoArrived(id);
+            } catch (e) {
+              for (const it of its) loadDone(it, false);
+              console.info(`Texture set ${id} not loaded, keeping the generated finish:`, e.message || e);
+            }
+          });
         } catch (e) {
+          loadDone(manItem, false);
           console.info("Photo textures not loaded, using generated finishes:", e.message || e);
         }
+      }
+      // apply a texture set as soon as it arrives
+      function photoArrived(id) {
+        const sets = PHOTO.sets;
+        if (id === "terracotta") photoApply(floorMat.terr, "terracotta", 4); // outside sitting area and rear balcony
+        if (id === "plaster") {
+          const plasterRepeat = 1 / sets.plaster.sizeFt; // painted surfaces carry UVs in feet
+          for (const m of PLASTER_MATS) relief(m, "plaster", plasterRepeat, m.userData.outdoor || m === M.ext ? 0.5 : 0.3);
+        }
+        if (id === "linen") for (const m of SOFT_MATS) if (m !== L.leather) relief(m, "linen", 6, 0.45);
+        if (id === "leather") relief(L.leather, "leather", 3, 0.7, true);
+        const pk = styleKey || "original";
+        for (const [slot, sid] of Object.entries(PHOTO.slots[pk])) if (sid === id) photoApply(STYLE_MATS[slot], id, PHOTO.ft[slot], PHOTO.tint[pk][slot]);
+        mirrorsDirty = true;
       }
       for (const b of document.querySelectorAll("[data-style]"))
         b.addEventListener("click", () => {
@@ -6222,27 +6361,41 @@
         const b = new THREE.Box3().setFromObject(m);
         return { holder, m, b };
       }
+      const MODELS_STATE = { total: 0, placed: 0 };
       async function loadModels() {
         if (!DESKTOP_MODELS) return;
+        const manItem = loadItem("furniture");
         try {
           const res = await fetchAsset("models/models.json");
           if (!res.ok) throw new Error(`models.json ${res.status}`);
           const man = await res.json(),
             loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx2Loader()),
             ids = [...new Set([...REPLACE.map((r) => r.id), ...CLUTTER.map((c) => c.id)])],
-            src = {};
-          await Promise.all(
-            ids.map(async (id) => {
-              const gltf = await loader.loadAsync(av("models/" + man.models[id].file));
-              prepModel(gltf.scene);
-              src[id] = gltf.scene;
-            }),
-          );
-          const placed = [],
+            items = new Map(ids.map((id) => [id, loadItem("furniture")])),
+            src = {},
+            placed = [], // boxes of placed models, for decor that sits on "top"
+            waiting = [], // decor whose model has arrived but whose support has not
             size = new THREE.Vector3(),
             c = new THREE.Vector3();
+          MODELS_STATE.total = REPLACE.length + CLUTTER.length;
+          loadDone(manItem);
+          // where each model will appear, so the ones nearest the viewer load first
+          const spots = new Map(
+            ids.map((id) => [
+              id,
+              [...REPLACE.filter((r) => r.id === id).map((r) => r.g.position), ...CLUTTER.filter((d) => d.id === id).map((d) => new THREE.Vector3(d.at[0], 0, d.at[1]))],
+            ]),
+          );
+          const score = (id) => Math.min(...spots.get(id).map((p) => Math.hypot(p.x - camera.position.x, p.z - camera.position.z)));
+          // the generated piece a decor item stands on (the smallest footprint around it), if any
+          const supportOf = (d) =>
+            d.y !== "top"
+              ? null
+              : REPLACE.filter((r) => d.at[0] > r.wbox.min.x && d.at[0] < r.wbox.max.x && d.at[1] > r.wbox.min.z && d.at[1] < r.wbox.max.z).sort(
+                  (a, b) => a.wbox.getSize(size).x * a.wbox.getSize(size).z - b.wbox.getSize(c).x * b.wbox.getSize(c).z,
+                )[0] || null;
           // generated pieces -> models, fitted to the piece's footprint or height
-          for (const r of REPLACE) {
+          const placeReplace = (r) => {
             const yaw = MODEL_YAW[r.id] || 0,
               probe = modelInstance(src[r.id], 1, yaw).b.getSize(size).clone(),
               target = r.box.getSize(new THREE.Vector3());
@@ -6262,9 +6415,10 @@
             if (r.g.userData.proxy) r.g.userData.proxy.visible = false;
             holder.updateMatrixWorld(true);
             placed.push(new THREE.Box3().setFromObject(holder));
-          }
-          // decor
-          for (const d of CLUTTER) {
+            r.settled = true;
+            MODELS_STATE.placed++;
+          };
+          const placeClutter = (d) => {
             const { holder, m, b } = modelInstance(src[d.id], (d.s || 1) * FT_PER_M, d.yaw || 0);
             let y = d.y;
             if (y === "top") {
@@ -6275,10 +6429,33 @@
             holder.position.set(d.at[0], y + (d.lift || 0), d.at[1]);
             d.placedY = y;
             scene.add(holder);
-          }
-          shadowDirty = true;
-          mirrorsDirty = true;
+            MODELS_STATE.placed++;
+          };
+          const settle = () => {
+            for (let i = waiting.length - 1; i >= 0; i--) {
+              const sup = supportOf(waiting[i]);
+              if (!sup || sup.settled) placeClutter(waiting.splice(i, 1)[0]);
+            }
+            shadowDirty = true;
+            mirrorsDirty = true;
+          };
+          await priorityQueue(ids, 3, score, async (id) => {
+            try {
+              const gltf = await loadWith(loader, av("models/" + man.models[id].file), items.get(id));
+              prepModel(gltf.scene);
+              src[id] = gltf.scene;
+              for (const r of REPLACE) if (r.id === id) placeReplace(r);
+              for (const d of CLUTTER) if (d.id === id) waiting.push(d);
+              loadDone(items.get(id));
+            } catch (e) {
+              for (const r of REPLACE) if (r.id === id) r.settled = true; // keeps its generated version
+              loadDone(items.get(id), false);
+              console.info(`Model ${id} not loaded, keeping the generated piece:`, e.message || e);
+            }
+            settle();
+          });
         } catch (e) {
+          loadDone(manItem, false);
           console.info("Models not loaded, keeping the generated furniture:", e.message || e);
         }
       }
@@ -6509,6 +6686,14 @@ uniform float uLampLv;
       }
       async function loadBake() {
         if (!BAKE_SHADER || typeof DecompressionStream === "undefined") return;
+        const it = loadItem("lighting");
+        try {
+          await loadBakeFiles();
+        } finally {
+          loadDone(it, bakeOn);
+        }
+      }
+      async function loadBakeFiles() {
         try {
           const res = await fetchAsset("lightmaps/meta.json");
           if (!res.ok) throw new Error(`meta.json ${res.status}`);

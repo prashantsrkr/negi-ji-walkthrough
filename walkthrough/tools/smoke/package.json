@@ -1,0 +1,8 @@
+{
+  "name": "walkthrough-smoke",
+  "private": true,
+  "type": "module",
+  "description": "Loads a built copy of the walkthrough in headless Chromium and fails on errors, missing files or assets that do not load.",
+  "scripts": { "smoke": "node smoke.mjs" },
+  "dependencies": { "playwright": "1.49.1" }
+}
