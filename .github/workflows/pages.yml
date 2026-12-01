@@ -30,6 +30,8 @@ jobs:
           cp -r walkthrough/lightmaps _site/
           cp -r walkthrough/textures _site/
           cp -r walkthrough/models _site/
+          cp walkthrough/favicon.ico walkthrough/site.webmanifest _site/
+          cp -r walkthrough/icons _site/
           echo "folioi.in" > _site/CNAME
           touch _site/.nojekyll
 

@@ -9,6 +9,8 @@ folder because it loads baked lighting files.
 ```
 walkthrough/
   index.html          the walk-through
+  favicon.ico         Taksha Studio mark (16, 32, 48 px); icons/ holds the PNG, home-screen icons
+  site.webmanifest    name and home-screen icons for phones
   lightmaps/          baked lighting (made by tools/bake; commit and deploy these)
     lightmap.lmz      lightmaps for walls, floors, ceilings, stairs (gzip, ~0.5 MB)
     volume.bin        light grid for furniture (half floats)
