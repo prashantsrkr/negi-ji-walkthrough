@@ -1,19 +1,196 @@
 {
   "_comment": "CC0 texture sets used by the walkthrough. sizeFt: real-world width of one tile of the texture. maps: which of color / normal / rough to keep (relief-only sets keep normal + rough).",
   "sets": [
-    { "id": "oak_honey", "source": "polyhaven", "asset": "oak_wood_planks", "maps": ["color", "normal", "rough"], "use": "wood floors (original, warm walnut)" },
-    { "id": "oak_light", "source": "polyhaven", "asset": "laminate_floor_02", "maps": ["color", "normal", "rough"], "use": "wood floors (warm Scandinavian)" },
-    { "id": "walnut", "source": "polyhaven", "asset": "walnut_veneer", "maps": ["color", "normal", "rough"], "use": "cabinets and shelves (original, warm walnut; tinted)" },
-    { "id": "oak_veneer", "source": "polyhaven", "asset": "oak_veneer_01", "maps": ["color", "normal", "rough"], "use": "cabinets and shelves (warm Scandinavian)" },
-    { "id": "marble_grey", "source": "ambientcg", "asset": "Marble012", "sizeFt": 6, "maps": ["color", "normal", "rough"], "use": "counters (original)" },
-    { "id": "marble_white", "source": "ambientcg", "asset": "Marble021", "sizeFt": 6, "maps": ["color", "normal", "rough"], "use": "stair hall and pooja floor (original); counters and bathroom stone (Scandinavian)" },
-    { "id": "travertine", "source": "ambientcg", "asset": "Travertine009", "sizeFt": 5, "maps": ["color", "normal", "rough"], "use": "bathroom stone (original); counters, floors (warm walnut)" },
-    { "id": "terrazzo", "source": "ambientcg", "asset": "Terrazzo009", "sizeFt": 3, "maps": ["color", "normal", "rough"], "use": "bathroom floor (warm Scandinavian)" },
-    { "id": "limestone_blocks", "source": "polyhaven", "asset": "sandstone_blocks_08", "maps": ["color", "normal", "rough"], "use": "bathroom floor; stair hall floor (Scandinavian)" },
-    { "id": "terracotta", "source": "polyhaven", "asset": "terracotta_floor_tiles", "maps": ["color", "normal", "rough"], "use": "outside sitting area and rear balcony floor" },
-    { "id": "plaster", "source": "polyhaven", "asset": "plaster_grey_04", "maps": ["normal", "rough"], "use": "surface relief: walls, ceilings, exterior render" },
-    { "id": "linen", "source": "polyhaven", "asset": "rough_linen", "maps": ["normal"], "use": "surface relief: upholstery and bedding weave" },
-    { "id": "marble_brown", "source": "ambientcg", "asset": "Marble020", "sizeFt": 6, "maps": ["color", "normal", "rough"], "use": "walk-in shower stone, both bathrooms (tinted a warmer brown)" },
-    { "id": "leather", "source": "polyhaven", "asset": "brown_leather", "maps": ["normal", "rough"], "use": "surface relief: leather grain" }
+    {
+      "id": "oak_honey",
+      "source": "polyhaven",
+      "asset": "oak_wood_planks",
+      "maps": [
+        "color",
+        "normal",
+        "rough"
+      ],
+      "use": "wood floors (original, warm walnut)"
+    },
+    {
+      "id": "oak_light",
+      "source": "polyhaven",
+      "asset": "laminate_floor_02",
+      "maps": [
+        "color",
+        "normal",
+        "rough"
+      ],
+      "use": "wood floors (warm Scandinavian)"
+    },
+    {
+      "id": "walnut",
+      "source": "polyhaven",
+      "asset": "walnut_veneer",
+      "maps": [
+        "color",
+        "normal",
+        "rough"
+      ],
+      "use": "cabinets and shelves (original, warm walnut; tinted)"
+    },
+    {
+      "id": "oak_veneer",
+      "source": "polyhaven",
+      "asset": "oak_veneer_01",
+      "maps": [
+        "color",
+        "normal",
+        "rough"
+      ],
+      "use": "cabinets and shelves (warm Scandinavian)"
+    },
+    {
+      "id": "marble_grey",
+      "source": "ambientcg",
+      "asset": "Marble012",
+      "sizeFt": 6,
+      "maps": [
+        "color",
+        "normal",
+        "rough"
+      ],
+      "use": "counters (original)"
+    },
+    {
+      "id": "marble_white",
+      "source": "ambientcg",
+      "asset": "Marble021",
+      "sizeFt": 6,
+      "maps": [
+        "color",
+        "normal",
+        "rough"
+      ],
+      "use": "stair hall and pooja floor (original); counters and bathroom stone (Scandinavian)"
+    },
+    {
+      "id": "travertine",
+      "source": "ambientcg",
+      "asset": "Travertine009",
+      "sizeFt": 5,
+      "maps": [
+        "color",
+        "normal",
+        "rough"
+      ],
+      "use": "bathroom stone (original); counters, floors (warm walnut)"
+    },
+    {
+      "id": "terrazzo",
+      "source": "ambientcg",
+      "asset": "Terrazzo009",
+      "sizeFt": 3,
+      "maps": [
+        "color",
+        "normal",
+        "rough"
+      ],
+      "use": "bathroom floor (warm Scandinavian)"
+    },
+    {
+      "id": "limestone_blocks",
+      "source": "polyhaven",
+      "asset": "sandstone_blocks_08",
+      "maps": [
+        "color",
+        "normal",
+        "rough"
+      ],
+      "use": "bathroom floor; stair hall floor (Scandinavian)"
+    },
+    {
+      "id": "terracotta",
+      "source": "polyhaven",
+      "asset": "terracotta_floor_tiles",
+      "maps": [
+        "color",
+        "normal",
+        "rough"
+      ],
+      "use": "outside sitting area and rear balcony floor"
+    },
+    {
+      "id": "plaster",
+      "source": "polyhaven",
+      "asset": "plaster_grey_04",
+      "maps": [
+        "normal",
+        "rough"
+      ],
+      "use": "surface relief: walls, ceilings, exterior render"
+    },
+    {
+      "id": "linen",
+      "source": "polyhaven",
+      "asset": "rough_linen",
+      "maps": [
+        "normal"
+      ],
+      "use": "surface relief: upholstery and bedding weave"
+    },
+    {
+      "id": "marble_brown",
+      "source": "ambientcg",
+      "asset": "Marble020",
+      "sizeFt": 6,
+      "maps": [
+        "color",
+        "normal",
+        "rough"
+      ],
+      "use": "walk-in shower stone, both bathrooms (tinted a warmer brown)"
+    },
+    {
+      "id": "leather",
+      "source": "polyhaven",
+      "asset": "brown_leather",
+      "maps": [
+        "normal",
+        "rough"
+      ],
+      "use": "surface relief: leather grain"
+    },
+    {
+      "id": "cotton",
+      "source": "polyhaven",
+      "asset": "stretch_poplin",
+      "maps": [
+        "normal"
+      ],
+      "use": "surface relief: sheets, duvets and pillowcases (cotton poplin weave)"
+    },
+    {
+      "id": "boucle",
+      "source": "polyhaven",
+      "asset": "wool_boucle",
+      "maps": [
+        "normal"
+      ],
+      "use": "surface relief: boucle upholstery"
+    },
+    {
+      "id": "knit",
+      "source": "polyhaven",
+      "asset": "knitted_fleece",
+      "maps": [
+        "normal"
+      ],
+      "use": "surface relief: knitted throws"
+    },
+    {
+      "id": "velvet",
+      "source": "polyhaven",
+      "asset": "velour_velvet",
+      "maps": [
+        "normal"
+      ],
+      "use": "surface relief: velvet upholstery"
+    }
   ]
 }

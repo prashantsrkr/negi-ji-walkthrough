@@ -2369,7 +2369,7 @@
       }
       /* pillowGeo(w, h, t): a throw pillow in the XY plane, t thick (along Z). corner: how far the
          corners pull out past the edge middles; chop: the dent of a "karate chop" at the top. */
-      function pillowGeo(w, h, t, { corner = 0.08, chop = 0, seed = 1 } = {}) {
+      function pillowGeo(w, h, t, { corner = 0.08, chop = 0, seed = 1, crease = 1 } = {}) {
         const N = Math.max(10, Math.round(34 * SOFT_LOD)), // fine enough for the creases at the corners
           pos = [],
           uvs = [],
@@ -2386,12 +2386,14 @@
               if (chop) z *= 1 - chop * Math.exp(-(u * u) / 0.02) * THREE.MathUtils.smoothstep(v, -0.1, 0.9);
               z += t * 0.05 * wob(x * 4, y * 4, s, seed) * (1 - (1 - u * u) * (1 - v * v));
               // the cover pulls into creases that fan out from each corner towards the middle
+              const z0 = z;
               for (const [cu, cv] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
                 const du = u - cu,
                   dv = v - cv,
                   dd = Math.hypot(du, dv);
-                if (dd < 1.25) z -= t * 0.22 * Math.max(0, Math.sin(Math.atan2(dv, du) * 7 + seed * 1.7 + cu * 2 + cv)) ** 2 * 4 * (dd / 1.25) * (1 - dd / 1.25);
+                if (dd < 1.25 && crease) z -= crease * t * 0.22 * Math.max(0, Math.sin(Math.atan2(dv, du) * 7 + seed * 1.7 + cu * 2 + cv)) ** 2 * 4 * (dd / 1.25) * (1 - dd / 1.25) * Math.min(1, 4 * (1 - u * u) * (1 - v * v)); // none at the seam
               }
+              z = Math.max(z, z0 * 0.3); // a crease never cuts through to the other side
               pos.push(x, y, s * z);
               uvs.push(x / SOFT_UV_FT, y / SOFT_UV_FT);
             }
@@ -2405,10 +2407,32 @@
               else idx.push(a, d, b, a, c, d);
             }
         }
-        return softGeometry(pos, uvs, idx);
+        const geo = softGeometry(pos, uvs, idx);
+        // the seam where front and back meet, in order around the edge (for the piping)
+        const ring = [],
+          back = (N + 1) * (N + 1),
+          at = (i, j) => {
+            const a = (j * (N + 1) + i) * 3,
+              b = (back + j * (N + 1) + i) * 3;
+            ring.push(new THREE.Vector3(pos[a], pos[a + 1], (pos[a + 2] + pos[b + 2]) / 2));
+          };
+        for (let i = 0; i < N; i++) at(i, 0);
+        for (let j = 0; j < N; j++) at(N, j);
+        for (let i = N; i > 0; i--) at(i, N);
+        for (let j = N; j > 0; j--) at(0, j);
+        geo.userData.seam = ring;
+        return geo;
       }
+      // o.piping: a corded seam around the edge (default on; bed pillows pass false)
       function pillow(g, w, h, t, x, y, z, rx, ry, rz, mat, o) {
-        const m = new THREE.Mesh(pillowGeo(w, h, t, o), mat);
+        const geo = pillowGeo(w, h, t, mat === L.leather ? { ...o, crease: 0 } : o), // leather holds its shape
+          m = new THREE.Mesh(geo, mat);
+        if (o?.piping !== false && geo.userData.seam) {
+          const ring = geo.userData.seam,
+            cord = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ring, true, "centripetal"), ring.length * 2, Math.min(0.026, t * 0.07), 6, true), mat);
+          cord.castShadow = true;
+          m.add(cord);
+        }
         m.position.set(x, y, z);
         m.rotation.set(rx, ry, rz);
         m.castShadow = m.receiveShadow = true;
@@ -2524,6 +2548,8 @@
         geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
         geo.setIndex(idx);
         geo.computeVertexNormals();
+        // the two side edges (s = -S/2 and +S/2), for a fringe
+        geo.userData.edges = [0, NS].map((i) => Array.from({ length: NT + 1 }, (_, j) => new THREE.Vector3(top[(j * (NS + 1) + i) * 3], top[(j * (NS + 1) + i) * 3 + 1], top[(j * (NS + 1) + i) * 3 + 2])));
         // the skins keep their own smooth normals (the shared hem would bend them at the edge)
         const nr = geo.attributes.normal.array;
         for (let k = 0; k < nv * 3; k++) {
@@ -2560,8 +2586,40 @@
         g.add(m);
         return m;
       }
+      const FRINGE_G = new THREE.CylinderGeometry(0.007, 0.005, 1, 4).translate(0, -0.5, 0); // a strand of unit length, hanging from y = 0
       function drape(g, o, mat, x = 0, z = 0, yaw = 0) {
-        const m = new THREE.Mesh(drapeGeo(o), mat);
+        const geo = drapeGeo(o),
+          m = new THREE.Mesh(geo, mat);
+        if (o.fringe && geo.userData.edges) {
+          // knotted strands along both side edges, hanging and splaying a little
+          const rr = rng((o.seed || 1) * 7 + 3),
+            q = new THREE.Quaternion(),
+            down = new THREE.Vector3(0, -1, 0),
+            d = new THREE.Vector3(),
+            o3 = new THREE.Object3D(),
+            pts = [];
+          geo.userData.edges.forEach((edge, k) => {
+            const side = k ? 1 : -1;
+            for (let j = 0; j < edge.length - 1; j++) {
+              const a = edge[j],
+                b = edge[j + 1],
+                n = Math.max(1, Math.round(a.distanceTo(b) / 0.035));
+              for (let i = 0; i < n; i++) pts.push([a.clone().lerp(b, i / n), side]);
+            }
+          });
+          const im = new THREE.InstancedMesh(FRINGE_G, mat, pts.length);
+          pts.forEach(([p, side], i) => {
+            d.set(side * (0.12 + rr() * 0.15), -1, (rr() - 0.5) * 0.25).normalize();
+            q.setFromUnitVectors(down, d);
+            o3.position.copy(p);
+            o3.quaternion.copy(q);
+            o3.scale.set(1, o.fringe * (0.8 + rr() * 0.35), 1);
+            o3.updateMatrix();
+            im.setMatrixAt(i, o3.matrix);
+          });
+          im.castShadow = true;
+          m.add(im);
+        }
         m.position.set(x, 0, z);
         m.rotation.y = yaw;
         m.castShadow = m.receiveShadow = true;
@@ -3613,11 +3671,11 @@
         drape(g, { W: mw + 0.02, Y: dTop + 0.05, zFoot: foot, S: mw + 1.9, t0: dStart - 0.05, t1: dStart + 0.75, R: 0.18 + dT, T: 0.05, fold: 0.05, seed: seed + 3, lump: 1, lumpSeed: seed }, F.linen);
         // throw across the foot
         if (throwMat)
-          drape(g, { W: mw + 0.1, Y: dTop + 0.1, zFoot: foot + 0.02, S: mw + 0.9, t0: foot - 1.6, t1: foot + (tufted ? 0.55 : 0.7), R: 0.28 + dT, T: 0.05, fold: 0.08, seed: seed + 5, lump: 1, lumpSeed: seed }, throwMat, 0, 0, 0.03);
+          drape(g, { W: mw + 0.1, Y: dTop + 0.1, zFoot: foot + 0.02, S: mw + 0.9, t0: foot - 1.6, t1: foot + (tufted ? 0.55 : 0.7), R: 0.28 + dT, T: 0.05, fold: 0.08, seed: seed + 5, lump: 1, lumpSeed: seed, fringe: 0.22 }, throwMat, 0, 0, 0.03);
         // euro shams against the headboard, sleeping pillows in front of them, a lumbar cushion
         for (const s of [-1, 1]) {
           pillow(g, w / 2 - 0.3, 1.5, 0.5, (s * w) / 4, 2.62, -D / 2 + 0.75, -0.2, 0, 0, L.linenFab, { corner: 0.05, seed: seed + 7 + s });
-          pillow(g, w / 2 - 0.45, 1.15, 0.58, (s * w) / 4, 2.22, -D / 2 + 1.27, -1.15, 0, s * 0.03, F.linen, { corner: 0.06, seed: seed + 9 + s });
+          pillow(g, w / 2 - 0.45, 1.15, 0.58, (s * w) / 4, 2.22, -D / 2 + 1.27, -1.15, 0, s * 0.03, F.linen, { corner: 0.06, seed: seed + 9 + s, piping: false });
         }
         if (lumbar) pillow(g, w * 0.4, 0.65, 0.3, 0, 2.2, -D / 2 + 1.72, -0.35, 0, 0, cushions ? L.sandFab : throwMat, { corner: 0.06, seed });
         if (cushions && !lumbar) {
@@ -3852,7 +3910,7 @@
           DOORM = std(0xd6cdc0, 0.55),
           PULL = std(0x161616, 0.4, 0.5),
           DARK = std(0x2a2019, 0.8),
-          BOUC = fabric(0xe6dccb, 1),
+          BOUC = Object.assign(fabric(0xe6dccb, 1), { userData: { cloth: "boucle" } }),
           g = grp(0, 0);
         SOFT_MATS.add(BOUC);
         const TRAV = new THREE.MeshStandardMaterial({
@@ -5365,7 +5423,7 @@
           [-3.6, 1.25, 1.25, L.houndstooth, -0.1],
           [-4.5, 1.45, 0.75, L.leather, 0.05],
         ];
-        for (const [x, w, h, m, rz] of cush) pillow(g, w, h, 0.4, x, 1.9 + h / 2 - 0.15, -0.62, -0.22, 0, rz, m, { chop: m === L.leather ? 0 : 0.3, seed: Math.round(x * 10) });
+        for (const [x, w, h, m, rz] of cush) pillow(g, w, h, 0.4, x, 1.9 + h / 2 - 0.15, -0.5, -0.22, 0, rz, m, { chop: m === L.leather ? 0 : 0.3, seed: Math.round(x * 10) });
         // the chaise: a patterned cushion lying near its end
         pillow(grp(5.2, 66.4), 1.3, 1.3, 0.4, 0, 1.75, 0, -1.25, 0.5, 0, L.lineArt, { chop: 0.2, seed: 7 });
         // knit throw over the north arm
@@ -6797,6 +6855,7 @@
                 v = (p.getY(i) + (y2 - y1) / 2) / (y2 - y1); // 0 at the hem, 1 at the track
               // deep pleats from the track; they open out a little towards the hem, which just breaks on the floor
               p.setZ(i, Math.sin(u * Math.PI * 2 * folds + seed) * (0.14 + (1 - v) * 0.05) + Math.sin(u * 17.3 + seed) * 0.02);
+              g.attributes.uv.setXY(i, (u * w) / SOFT_UV_FT, (v * (y2 - y1)) / SOFT_UV_FT); // in 2 ft units, like the other soft goods
             }
             g.computeVertexNormals();
             const m = new THREE.Mesh(g, DRAPE);
@@ -8373,6 +8432,12 @@
         applyStyle.timer = setTimeout(() => (toastEl.style.display = "none"), 1800);
       }
 
+      // which real fabric scan each cloth gets (the rest get rough linen)
+      for (const k of ["duvetOat", "duvetSage", "duvetSlate"]) L[k].userData.cloth = "cotton";
+      F.linen.userData.cloth = "cotton";
+      L.boucle.userData.cloth = "boucle";
+      for (const k of ["throwKnit", "throwCream", "throwTaupe", "throwOat", "throwRust", "throwNavy", "throwSage", "throwStripe"]) if (L[k]) L[k].userData.cloth = "knit";
+      for (const k of ["velvetGreen", "velvetBlue", "velvetRust", "velvetCamel"]) L[k].userData.cloth = "velvet";
       // fabrics: a woven-fibre colour map (fine slubs, a faint weave and soft mottling) so cloth is not
       // one flat colour; soft UVs are in 2 ft units, so one tile covers 2 ft
       {
@@ -8408,7 +8473,7 @@
           }
         }, 107);
         for (const m of SOFT_MATS)
-          if (!m.map && m !== L.leather) {
+          if (!m.map && m !== L.leather && m.userData.cloth !== "velvet") {
             m.map = FIBRE;
             m.needsUpdate = true;
           }
@@ -8597,7 +8662,14 @@
           const plasterRepeat = 1 / sets.plaster.sizeFt; // painted surfaces carry UVs in feet
           for (const m of PLASTER_MATS) relief(m, "plaster", plasterRepeat, m.userData.outdoor || m === M.ext ? 0.5 : 0.3);
         }
-        if (id === "linen") for (const m of SOFT_MATS) if (m !== L.leather) relief(m, "linen", 6, 0.45);
+        if (id === "linen") for (const m of SOFT_MATS) if (m !== L.leather && !m.userData.cloth) relief(m, "linen", 6, 0.45);
+        // real scale: soft UVs are in 2 ft units; knit is shown a little chunkier
+        const CLOTH = { cotton: [1, 0.7], boucle: [1, 1.1], knit: [0.55, 1.2], velvet: [1, 0.5] };
+        if (CLOTH[id]) {
+          const [k, strength] = CLOTH[id],
+            repeat = (2 / sets[id].sizeFt) * k;
+          for (const m of SOFT_MATS) if (m.userData.cloth === id) relief(m, id, repeat, strength); // relief only: cloth stays matte
+        }
         if (id === "leather") relief(L.leather, "leather", 3, 0.7, true);
         if (id === "marble_brown") photoApply(SHOWER_STONE, "marble_brown", SHOWER_STONE_FT, SHOWER_STONE_TINT);
         const pk = styleKey || "original";

@@ -18,3 +18,7 @@ All textures are CC0 (public domain): free for any use, no attribution required.
 | linen | Poly Haven | [rough_linen](https://polyhaven.com/a/rough_linen) | surface relief: upholstery and bedding weave |
 | marble_brown | ambientCG | [Marble020](https://ambientcg.com/view?id=Marble020) | walk-in shower stone, both bathrooms (tinted a warmer brown) |
 | leather | Poly Haven | [brown_leather](https://polyhaven.com/a/brown_leather) | surface relief: leather grain |
+| cotton | Poly Haven | [stretch_poplin](https://polyhaven.com/a/stretch_poplin) | surface relief: sheets, duvets and pillowcases (cotton poplin weave) |
+| boucle | Poly Haven | [wool_boucle](https://polyhaven.com/a/wool_boucle) | surface relief: boucle upholstery |
+| knit | Poly Haven | [knitted_fleece](https://polyhaven.com/a/knitted_fleece) | surface relief: knitted throws |
+| velvet | Poly Haven | [velour_velvet](https://polyhaven.com/a/velour_velvet) | surface relief: velvet upholstery |

@@ -407,6 +407,74 @@
           "kb": 1305
         }
       }
+    },
+    "cotton": {
+      "sizeFt": 0.955,
+      "maps": {
+        "normal": "cotton/normal.ktx2"
+      },
+      "source": "polyhaven",
+      "asset": "stretch_poplin",
+      "page": "https://polyhaven.com/a/stretch_poplin",
+      "quality": {
+        "normal": {
+          "psnr": 45.41,
+          "jpegPsnr": 41.81,
+          "rdo": 0.4,
+          "kb": 607
+        }
+      }
+    },
+    "boucle": {
+      "sizeFt": 1.033,
+      "maps": {
+        "normal": "boucle/normal.ktx2"
+      },
+      "source": "polyhaven",
+      "asset": "wool_boucle",
+      "page": "https://polyhaven.com/a/wool_boucle",
+      "quality": {
+        "normal": {
+          "psnr": 39.54,
+          "jpegPsnr": 35.04,
+          "rdo": 0,
+          "kb": 1285
+        }
+      }
+    },
+    "knit": {
+      "sizeFt": 0.874,
+      "maps": {
+        "normal": "knit/normal.ktx2"
+      },
+      "source": "polyhaven",
+      "asset": "knitted_fleece",
+      "page": "https://polyhaven.com/a/knitted_fleece",
+      "quality": {
+        "normal": {
+          "psnr": 38.54,
+          "jpegPsnr": 33.96,
+          "rdo": 0,
+          "kb": 1236
+        }
+      }
+    },
+    "velvet": {
+      "sizeFt": 0.933,
+      "maps": {
+        "normal": "velvet/normal.ktx2"
+      },
+      "source": "polyhaven",
+      "asset": "velour_velvet",
+      "page": "https://polyhaven.com/a/velour_velvet",
+      "quality": {
+        "normal": {
+          "psnr": 46.92,
+          "jpegPsnr": 41.51,
+          "rdo": 0.4,
+          "kb": 1065
+        }
+      }
     }
   }
 }
