@@ -32,6 +32,89 @@
       canvas#scene {
         display: block;
       }
+      #loader {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at 50% 40%, #fffaf6 0%, #f6efe8 70%);
+        color: #3b2f2a;
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        transition: opacity 0.6s ease;
+      }
+      #loader.done {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #loader .lc {
+        width: min(420px, calc(100vw - 32px));
+        text-align: center;
+      }
+      #loader img {
+        width: 180px;
+        height: 180px;
+        display: block;
+        margin: 0 auto 6px;
+        mix-blend-mode: multiply; /* the logo's white ground melts into the page */
+      }
+      #loader h2 {
+        margin: 0;
+        font: 600 26px/1.2 Georgia, "Times New Roman", serif;
+        letter-spacing: 0.3px;
+      }
+      #loader .ls {
+        margin: 6px 0 22px;
+        font-size: 14px;
+        opacity: 0.7;
+      }
+      #loader .lbar {
+        height: 6px;
+        border-radius: 3px;
+        background: rgba(59, 47, 42, 0.12);
+        overflow: hidden;
+      }
+      #loader .lbar i {
+        display: block;
+        height: 100%;
+        width: 0;
+        border-radius: 3px;
+        background: linear-gradient(90deg, #ec5a86, #f06a3a, #f39a2c);
+        transition: width 0.35s ease;
+      }
+      #loaderStage {
+        margin: 12px 0 0;
+        font-size: 13px;
+        opacity: 0.75;
+        min-height: 1.4em;
+      }
+      #loader .spin {
+        display: inline-block;
+        width: 11px;
+        height: 11px;
+        margin-right: 8px;
+        vertical-align: -1px;
+        border: 2px solid rgba(240, 106, 58, 0.25);
+        border-top-color: #f06a3a;
+        border-radius: 50%;
+        animation: lspin 0.8s linear infinite; /* a transform animation keeps turning even while scripts run */
+      }
+      @keyframes lspin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      #loaderSkip {
+        margin-top: 16px;
+        padding: 8px 14px;
+        border: 1px solid rgba(59, 47, 42, 0.25);
+        border-radius: 8px;
+        background: #fff;
+        color: #3b2f2a;
+        font-size: 13px;
+        cursor: pointer;
+      }
       #overlay {
         position: fixed;
         inset: 0;
@@ -610,6 +693,17 @@
     <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/zstddec.module.js" crossorigin />
   </head>
   <body>
+    <!-- shown at once, before any script: the walk-through is built, compiled and loaded behind it -->
+    <div id="loader" role="status" aria-live="polite">
+      <div class="lc">
+        <img src="icons/logo-360.webp" width="180" height="180" alt="Taksha Studio" />
+        <h2>Negi Ji's Home</h2>
+        <p class="ls">3D walk-through by Taksha Studio</p>
+        <div class="lbar"><i id="loaderBar"></i></div>
+        <p id="loaderStage"><span class="spin"></span><span>Loading the walk-through…</span></p>
+        <button id="loaderSkip" hidden>Enter now (finishing in the background)</button>
+      </div>
+    </div>
     <div id="hud">
       <div id="room">—</div>
       <div id="sub">First floor</div>
@@ -664,7 +758,11 @@
     </div>
     <div id="overlay">
       <div class="card">
-        <h1>First Floor — 3D Walk-through</h1>
+        <h1>Negi Ji's Home Walk-through</h1>
+        <p style="margin-top: -4px; opacity: 0.85">
+          An interactive 3D walk-through of the first floor, designed and made by
+          <b>Taksha Studio</b>.
+        </p>
         <p>
           Built from the architect's first-floor plan. 1 unit = 1 foot, with 10′
           ceilings, 7′ doors and 3′ window sills. Doors are shown open as drawn
@@ -693,7 +791,6 @@
           On a phone or tablet: drag to look around, hold the arrows to walk,
           and use the buttons along the bottom.
         </p>
-        <p id="prep" style="opacity: 0.75; font-size: 13px">Preparing the 3D view…</p>
         <button id="start">Click to walk in</button>
         <button id="roomTourStart">Start tour</button>
         <button id="tourStart">Fly around the outside</button>
@@ -713,6 +810,23 @@
       import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
       import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
       import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
+
+      /* ---------- loader screen ----------
+         Building the house, compiling its shaders and loading the scans and models take long
+         enough that one unbroken run froze the tab (and browsers offered to close it). The work is
+         split into steps that hand control back to the browser in between, while the loader shows
+         how far it has got; the walk-through appears once everything is in place. */
+      const BOOT = { p: 0, stage: "" };
+      const LOADER = document.getElementById("loader");
+      function bootShow(stage, p) {
+        if (stage) BOOT.stage = stage;
+        if (p !== undefined) BOOT.p = Math.max(BOOT.p, Math.min(1, p));
+        document.getElementById("loaderBar").style.width = `${Math.round(BOOT.p * 100)}%`;
+        document.getElementById("loaderStage").lastChild.textContent = `${BOOT.stage} ${Math.round(BOOT.p * 100)}%`;
+      }
+      // show a step, then let the browser paint and handle input before the next one
+      const bootTick = (stage, p) => (bootShow(stage, p), new Promise((r) => setTimeout(r, 20)));
+      await bootTick("Building the house…", 0.02);
 
       // The sky reflection map (see "ENVIRONMENT LIGHTING") is used for reflections only. Ambient
       // light comes from the hemisphere light outdoors and from the baked lighting indoors, so the
@@ -1727,6 +1841,7 @@
       scene.add(ground);
       boxMesh(-6, -6, 37, 90, -10.5, -10.45, M.paving);
 
+      await bootTick("Building the walls…", 0.05);
       /* =====================================================================
    WALLS  (exterior 9", internal 4½"/9" as drawn)
    ===================================================================== */
@@ -1927,6 +2042,7 @@
       RAIL(3.875, 40.75, 5.875, 40.85, 0, 3, false);
       RAIL(3.875, 40.75, 5.875, 40.85, 10.5, 3, false);
 
+      await bootTick("Preparing the furniture…", 0.08);
       /* =====================================================================
    FURNITURE — modern luxury fit-out, every piece built in code.
    Layout follows the plan; doorway approaches and door swings are kept clear.
@@ -3928,6 +4044,7 @@
         hangTowel(inr, 0.8, 0.9, 0.6, 0, 1.8, 0, 0, L.oatFab, { r: 0.025, T: 0.03, fold: 0.04, seed: Math.floor(cz * 3) });
       }
 
+      await bootTick("Furnishing the bedrooms…", 0.11);
       /* =====================================================================
    ROOM BY ROOM
    ===================================================================== */
@@ -4433,6 +4550,7 @@
         }
       }
 
+      await bootTick("Furnishing the bedrooms…", 0.14);
       // ---- Bedroom 2 (rear right), after the reference ----
       // A wide fluted light-oak headboard wall with a capped top lit from beneath, cylinder glass
       // sconces and a landscape painting under a brass picture light; a floating fluted-oak platform
@@ -4831,6 +4949,7 @@
         lcyl(g, 0.03, 0.03, 0.5, 0, 3.75, 0, std(0xf4efe4, 0.6), 8);
       }
 
+      await bootTick("Fitting the kitchen…", 0.17);
       // ---- Kitchen: walnut cabinetry, marble counters, brass ----
       function kRun(r) {
         uvBox(r[0], r[1], r[2], r[3], 0.35, 2.75, L.walnut);
@@ -5442,6 +5561,7 @@
       art(10.125, 51.2, "E", 2.6, 3.0, 5.2, 49, PAL.earth);
       art(0, 43.3, "E", 2.6, 3.4, 5.2, 51, PAL.warm); // stair hall
 
+      await bootTick("Furnishing the living room…", 0.2);
       // ---- Living area ----
       const BULK_Y_LIVING = 9.3; // underside of the living room's ceiling bulkhead (BULK_Y)
       // ---- Living area seating, after the reference ----
@@ -5912,6 +6032,7 @@
       plant(0, 78.1, "olive", 0.9, 0, L.potTerra);
       plant(30.5, 78.1, "olive", 0.9, 0, L.potTerra);
 
+      await bootTick("Furnishing the master bedroom…", 0.23);
       // ---- M. Bedroom, after the reference ----
       // A walnut-framed headboard wall around a limewashed plaster panel with two cream relief
       // canvases; a floating walnut platform bed with a low walnut headboard, cream bedding and a
@@ -6204,6 +6325,7 @@
         CONTACT_MAT = contact.material;
       }
 
+      await bootTick("Building the exterior and garden…", 0.26);
       /* =====================================================================
    EXTERIOR — flat roof, façades, lift core, wooden terrace, garden, hills.
    First-floor parts follow the plan coordinates used for the walls above.
@@ -6719,6 +6841,7 @@
         return m;
       })();
 
+      await bootTick("Adding the details…", 0.29);
       /* =====================================================================
    ARCHITECTURAL DETAILS: skirting boards, switch and socket plates, ceiling
    bulkheads with LED slots and AC grilles, a stone window sill, and sheer
@@ -7139,6 +7262,7 @@
         labelGroup.add(s);
       }
 
+      await bootTick("Setting up the controls…", 0.32);
       /* =====================================================================
    PLAYER / CONTROLS
    ===================================================================== */
@@ -8940,43 +9064,100 @@
         PROBE_QUEUE.length = 0;
         PROBE_QUEUE.push(...all);
       }
-      /* ---------- shader warm-up ----------
+      /* ---------- boot: compile, load, then show ----------
          Compiling ~90 material programs at their first draw froze the page for seconds (worst on
-         Windows, where Chrome translates every shader). Once the baked lighting has set its shader
-         defines, all programs are compiled together with compileAsync, which lets the browser link
-         them in parallel without blocking; the scene is drawn (and the reflection probes rendered)
-         only once they are ready, behind the start screen. */
+         Windows, where Chrome translates every shader). Behind the loader, each program is compiled
+         and linked, and each texture uploaded, a few at a time with a pause in between, first once
+         the baked lighting has set its shader defines and again once the scans and models are in.
+         Nothing is drawn until then (the bake tool, with ?bake, draws at once). */
       let bakeSettled = false,
-        warmStarted = false,
-        SHADERS_READY = /[?&]bake\b/.test(location.search); // the bake tool renders on its own
-      const BOOT_T = performance.now();
-      function warmShaders() {
-        if (warmStarted) return;
-        warmStarted = true;
-        const done = () => {
-          SHADERS_READY = true;
-          document.getElementById("prep")?.remove();
-        };
-        try {
-          scene.updateMatrixWorld();
-          // compile for where the scene is drawn: the composer's buffer (or the screen on phones)
-          renderer.setRenderTarget(composer ? composer.readBuffer : null);
-          // in parallel where the browser can (KHR_parallel_shader_compile); otherwise all at once now
-          const p = renderer.extensions.has("KHR_parallel_shader_compile") ? renderer.compileAsync(scene, camera) : (renderer.compile(scene, camera), Promise.resolve());
-          renderer.setRenderTarget(null);
-          Promise.race([p, new Promise((r) => setTimeout(r, 20000))]).then(done, done);
-        } catch (e) {
-          renderer.setRenderTarget(null);
-          console.info("Shader warm-up skipped:", e.message || e);
-          done();
+        RENDER_OK = /[?&]bake\b/.test(location.search);
+      const TEX_KEYS = ["map", "normalMap", "roughnessMap", "metalnessMap", "bumpMap", "alphaMap", "emissiveMap", "aoMap", "lightMap", "sheenColorMap", "clearcoatNormalMap"];
+      async function warmChunked(p0, p1, stage) {
+        const parallel = renderer.extensions.has("KHR_parallel_shader_compile");
+        scene.updateMatrixWorld();
+        const objs = [],
+          seen = new Set();
+        scene.traverse((o) => {
+          if (!o.material) return;
+          const ms = Array.isArray(o.material) ? o.material : [o.material];
+          if (ms.some((m) => !seen.has(m))) {
+            for (const m of ms) seen.add(m);
+            objs.push(o);
+          }
+        });
+        const target = composer ? composer.readBuffer : null, // compile for where the scene is drawn
+          N = 6;
+        for (let i = 0; i < objs.length && !BOOT.done; i += N) {
+          const chunk = objs.slice(i, i + N);
+          let mats = [];
+          try {
+            renderer.setRenderTarget(target);
+            mats = renderer.compile({ traverse: (f) => chunk.forEach(f), traverseVisible() {} }, camera, scene);
+          } catch (e) {
+            console.info("Warm-up step skipped:", e.message || e);
+          } finally {
+            renderer.setRenderTarget(null);
+          }
+          for (const m of mats) {
+            const pr = renderer.properties.get(m).currentProgram;
+            if (pr) {
+              // where the browser links in the background, wait for it without blocking
+              const t = performance.now();
+              if (parallel) while (!pr.isReady() && performance.now() - t < 4000) await new Promise((r) => setTimeout(r, 8));
+              pr.getUniforms(); // finishes linking now, instead of in the first frame
+            }
+            for (const k of TEX_KEYS) if (m[k]?.isTexture && !m[k].isRenderTargetTexture) renderer.initTexture(m[k]);
+          }
+          await bootTick(stage, p0 + ((p1 - p0) * Math.min(objs.length, i + N)) / objs.length);
         }
       }
+      async function bootSequence() {
+        if (RENDER_OK) return finishBoot(true);
+        const skip = document.getElementById("loaderSkip");
+        skip.onclick = () => finishBoot(true);
+        // the bake gives every material its shader defines: compile after it
+        const t0 = performance.now();
+        while (!bakeSettled && performance.now() - t0 < 15000) await bootTick("Loading the lighting…", 0.34);
+        // the sky's reflection map is part of every material's program: make it before compiling,
+        // or the first frame recompiles them all
+        refreshEnv();
+        await warmChunked(0.36, 0.5, "Preparing the materials…");
+        if (BOOT.done) return;
+        skip.hidden = false; // the house is ready; the scans and models may still be on their way
+        for (;;) {
+          const its = LOAD.items,
+            f = its.length ? its.reduce((a, i) => a + i.f, 0) / its.length : 1;
+          bootShow(IS_TOUCH ? "Finishing…" : "Loading textures and furniture…", 0.5 + 0.4 * f);
+          if (its.every((i) => i.done) || BOOT.done) break;
+          await new Promise((r) => setTimeout(r, 250));
+        }
+        if (BOOT.done) return;
+        await warmChunked(0.9, 0.97, "Preparing the finishes…");
+        if (BOOT.done) return;
+        // draw behind the loader until the room reflections are rendered
+        RENDER_OK = true;
+        bootShow("Rendering the reflections…", 0.98);
+        const t1 = performance.now();
+        await new Promise((r) => setTimeout(r, 400));
+        while (PROBE_QUEUE.length && performance.now() - t1 < 10000) await new Promise((r) => setTimeout(r, 100));
+        finishBoot(false);
+      }
+      function finishBoot(early) {
+        if (BOOT.done) return;
+        BOOT.done = true;
+        RENDER_OK = true;
+        if (!early) bootShow("Ready", 1);
+        LOADER.classList.add("done");
+        setTimeout(() => LOADER.remove(), 700);
+      }
+      window.walkthroughEnterNow = () => finishBoot(true); // for tests: skip the wait
       function probeStep() {
         if (!PROBE_QUEUE.length) return;
         const labels = labelGroup.visible;
         labelGroup.visible = false;
         for (const f of GLASS_PLANES) f.visible = false;
-        for (let n = 0; n < 2 && PROBE_QUEUE.length; n++) {
+        for (let n = 0; n < (BOOT.done ? 2 : 1) && PROBE_QUEUE.length; n++) { // one a frame behind the loader
           const pr = PROBE_QUEUE.shift();
           if (pr.hide) pr.hide.visible = false;
           pr.cam.update(renderer, scene);
@@ -9960,8 +10141,7 @@ void main() {
         } else hintEl.style.display = "none";
       }
       function loop() {
-        if (!SHADERS_READY) {
-          if (bakeSettled || performance.now() - BOOT_T > 6000) warmShaders();
+        if (!RENDER_OK) {
           clock.getDelta();
           requestAnimationFrame(loop);
           return;
@@ -9993,6 +10173,7 @@ void main() {
       loadPhotoTextures();
       loadModels();
       loop();
+      bootSequence();
     </script>
   </body>
 </html>

@@ -147,11 +147,16 @@ and models arrive in the background and each one is applied the moment it lands:
   Texture sets load the active theme's first, then the relief and terrace sets. Sets that only
   another theme uses (oak_light, oak_veneer, terrazzo, about 7 MB) are fetched only when that theme
   is picked.
-- **Shaders compiled up front, in parallel.** Once the baked lighting has set its shader defines, all
-  ~90 material programs are compiled together with `compileAsync` (KHR_parallel_shader_compile where
-  the browser has it), behind the start screen ("Preparing the 3D view…"); the scene and the
-  reflection probes are drawn only after that. Compiling them at their first draw froze the page for
-  seconds, worst on Windows.
+- **Loader screen, and no frozen tab.** A loader with the Taksha Studio logo, a progress bar and the
+  current step shows at once (plain HTML, before any script). Behind it the house is built in steps
+  that hand control back to the browser between rooms; then, once the baked lighting has set its
+  shader defines and the sky's reflection map exists, every material's program is compiled and
+  linked and its textures uploaded, six materials at a time with a pause in between (in parallel
+  where the browser has KHR_parallel_shader_compile). The same happens again once the scans and
+  models are in; then the room reflections are rendered (one probe a frame) and the loader fades to
+  the start card. One unbroken run of this work used to freeze the tab long enough for browsers to
+  offer to close it. Once the house itself is ready, "Enter now" skips the wait for the scans and
+  models, which then finish in the background. `walkthroughEnterNow()` does the same for tests.
 - **No module waterfall.** three.js (minified build) and all 21 add-on modules are `modulepreload`ed
   from the page head, instead of being discovered import by import, three round trips deep.
 - **Lighter models.** The two large plant models and the encyclopedia set use 512 px textures (they
