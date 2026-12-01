@@ -142,7 +142,19 @@ and models arrive in the background and each one is applied the moment it lands:
 
 - **Nearest first.** Models load three at a time, always the one closest to where you are standing
   next, so the room you are in fills in first (walk somewhere else and the order follows you).
-  Texture sets load the active theme's first, then the relief and terrace sets, then the other theme.
+  Texture sets load the active theme's first, then the relief and terrace sets. Sets that only
+  another theme uses (oak_light, oak_veneer, terrazzo, about 7 MB) are fetched only when that theme
+  is picked.
+- **Shaders compiled up front, in parallel.** Once the baked lighting has set its shader defines, all
+  ~90 material programs are compiled together with `compileAsync` (KHR_parallel_shader_compile where
+  the browser has it), behind the start screen ("Preparing the 3D view…"); the scene and the
+  reflection probes are drawn only after that. Compiling them at their first draw froze the page for
+  seconds, worst on Windows.
+- **No module waterfall.** three.js (minified build) and all 21 add-on modules are `modulepreload`ed
+  from the page head, instead of being discovered import by import, three round trips deep.
+- **Lighter models.** The two large plant models and the encyclopedia set use 512 px textures (they
+  are seen from a distance): about 7 MB less. A default desktop visit downloads about 51 MB of
+  textures and models (was about 68 MB); phones download none of them.
 - **Progress pill.** Under the time-of-day bar: what is still loading and how far along it is
   (by bytes), then "All finishes loaded" before it fades. A file that fails is reported there and
   its piece keeps its generated version.

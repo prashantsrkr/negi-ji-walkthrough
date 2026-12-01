@@ -574,11 +574,35 @@
     <script type="importmap">
       {
         "imports": {
-          "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+          "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
           "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
         }
       }
     </script>
+    <!-- fetch three.js and every add-on module at once, instead of discovering them import by
+         import (three round trips deep) -->
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/EffectComposer.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/CopyShader.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/ShaderPass.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/Pass.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/MaskPass.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/RenderPass.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/UnrealBloomPass.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/LuminosityHighPassShader.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/OutputPass.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/OutputShader.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/GTAOPass.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/GTAOShader.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/shaders/PoissonDenoiseShader.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/math/SimplexNoise.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/BufferGeometryUtils.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/meshopt_decoder.module.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/KTX2Loader.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/WorkerPool.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/ktx-parse.module.js" crossorigin />
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/zstddec.module.js" crossorigin />
   </head>
   <body>
     <div id="hud">
@@ -664,6 +688,7 @@
           On a phone or tablet: drag to look around, hold the arrows to walk,
           and use the buttons along the bottom.
         </p>
+        <p id="prep" style="opacity: 0.75; font-size: 13px">Preparing the 3D view…</p>
         <button id="start">Click to walk in</button>
         <button id="roomTourStart">Start tour</button>
         <button id="tourStart">Fly around the outside</button>
@@ -3041,13 +3066,19 @@
               }
             }
             g.globalAlpha = 1;
+            // fine pile speckle, written straight into the pixels (fast)
+            const img = g.getImageData(0, 0, S, S),
+              px = img.data;
             for (let i = 0; i < 14000; i++) {
-              g.fillStyle =
-                r() < 0.5
-                  ? `rgba(255,255,255,${r() * 0.08})`
-                  : `rgba(0,0,0,${r() * 0.08})`;
-              g.fillRect(r() * S, r() * S, 1.5, 1.5);
+              const k = ((Math.floor(r() * S) + Math.floor(r() * S) * S) << 2) >>> 0,
+                a = r() * 0.08,
+                to = r() < 0.5 ? 255 : 0;
+              for (const o of [0, 4, S * 4, S * 4 + 4]) {
+                const q = (k + o) % px.length;
+                for (let c = 0; c < 3; c++) px[q + c] += (to - px[q + c]) * a;
+              }
             }
+            g.putImageData(img, 0, 0);
           },
           seed,
         );
@@ -8413,6 +8444,7 @@
         if (PHOTO.sets) {
           // real CC0 textures replace the generated finishes once loaded (desktop)
           const pk = key || "original";
+          if (PHOTO.request) for (const id of Object.values(PHOTO.slots[pk])) PHOTO.request(id);
           for (const [slot, id] of Object.entries(PHOTO.slots[pk])) photoApply(STYLE_MATS[slot], id, PHOTO.ft[slot], PHOTO.tint[pk][slot]);
         }
         for (const m of RUG_MATS) m.color.setHex(S ? S.rug : 0xffffff);
@@ -8619,17 +8651,21 @@
           if (!res.ok) throw new Error(`textures.json ${res.status}`);
           const man = await res.json(),
             tl = ktx2Loader(),
-            ids = Object.keys(man.sets),
+            // sets that only another theme uses wait until that theme is picked (saves ~7 MB)
+            active = new Set(Object.values(PHOTO.slots[styleKey || "original"])),
+            themeOnly = new Set(Object.values(PHOTO.slots).flatMap((sl) => Object.values(sl)).filter((id) => !active.has(id))),
+            ids = Object.keys(man.sets).filter((id) => !themeOnly.has(id)),
             items = new Map(ids.map((id) => [id, Object.keys(man.sets[id].maps).map(() => loadItem("textures"))]));
           PHOTO.sets = {};
           PHOTO.count = ids.length;
+          PHOTO.requested = new Set(ids);
           loadDone(manItem);
           // what is on screen first: the active theme's sets, then the relief and terrace sets, then the rest
           const RELIEF = ["plaster", "linen", "leather", "terracotta", "marble_brown"];
           const score = (id) => (Object.values(PHOTO.slots[styleKey || "original"]).includes(id) ? 0 : RELIEF.includes(id) ? 1 : 2);
-          await priorityQueue(ids, 4, score, async (id) => {
+          const loadSet = async (id) => {
             const s = man.sets[id],
-              its = items.get(id);
+              its = items.get(id) || Object.keys(s.maps).map(() => loadItem("textures"));
             try {
               const tex = {};
               await Promise.all(
@@ -8648,7 +8684,15 @@
               for (const it of its) loadDone(it, false);
               console.info(`Texture set ${id} not loaded, keeping the generated finish:`, e.message || e);
             }
-          });
+          };
+          // a theme picked later fetches its own sets
+          PHOTO.request = (id) => {
+            if (!man.sets[id] || PHOTO.requested.has(id)) return;
+            PHOTO.requested.add(id);
+            PHOTO.count++;
+            loadSet(id);
+          };
+          await priorityQueue(ids, 4, score, loadSet);
         } catch (e) {
           loadDone(manItem, false);
           console.info("Photo textures not loaded, using generated finishes:", e.message || e);
@@ -8891,6 +8935,37 @@
         PROBE_QUEUE.length = 0;
         PROBE_QUEUE.push(...all);
       }
+      /* ---------- shader warm-up ----------
+         Compiling ~90 material programs at their first draw froze the page for seconds (worst on
+         Windows, where Chrome translates every shader). Once the baked lighting has set its shader
+         defines, all programs are compiled together with compileAsync, which lets the browser link
+         them in parallel without blocking; the scene is drawn (and the reflection probes rendered)
+         only once they are ready, behind the start screen. */
+      let bakeSettled = false,
+        warmStarted = false,
+        SHADERS_READY = /[?&]bake\b/.test(location.search); // the bake tool renders on its own
+      const BOOT_T = performance.now();
+      function warmShaders() {
+        if (warmStarted) return;
+        warmStarted = true;
+        const done = () => {
+          SHADERS_READY = true;
+          document.getElementById("prep")?.remove();
+        };
+        try {
+          scene.updateMatrixWorld();
+          // compile for where the scene is drawn: the composer's buffer (or the screen on phones)
+          renderer.setRenderTarget(composer ? composer.readBuffer : null);
+          // in parallel where the browser can (KHR_parallel_shader_compile); otherwise all at once now
+          const p = renderer.extensions.has("KHR_parallel_shader_compile") ? renderer.compileAsync(scene, camera) : (renderer.compile(scene, camera), Promise.resolve());
+          renderer.setRenderTarget(null);
+          Promise.race([p, new Promise((r) => setTimeout(r, 20000))]).then(done, done);
+        } catch (e) {
+          renderer.setRenderTarget(null);
+          console.info("Shader warm-up skipped:", e.message || e);
+          done();
+        }
+      }
       function probeStep() {
         if (!PROBE_QUEUE.length) return;
         const labels = labelGroup.visible;
@@ -9081,12 +9156,13 @@ uniform float uLampLv;
         m.needsUpdate = true;
       }
       async function loadBake() {
-        if (!BAKE_SHADER || typeof DecompressionStream === "undefined") return;
+        if (!BAKE_SHADER || typeof DecompressionStream === "undefined") return void (bakeSettled = true);
         const it = loadItem("lighting");
         try {
           await loadBakeFiles();
         } finally {
           loadDone(it, bakeOn);
+          bakeSettled = true; // its shader defines are in place: the materials can be compiled now
         }
       }
       async function loadBakeFiles() {
@@ -9879,6 +9955,12 @@ void main() {
         } else hintEl.style.display = "none";
       }
       function loop() {
+        if (!SHADERS_READY) {
+          if (bakeSettled || performance.now() - BOOT_T > 6000) warmShaders();
+          clock.getDelta();
+          requestAnimationFrame(loop);
+          return;
+        }
         const raw = clock.getDelta(),
           dt = Math.min(0.05, raw);
         update(dt);

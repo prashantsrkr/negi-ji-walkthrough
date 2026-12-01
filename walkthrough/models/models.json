@@ -162,45 +162,45 @@
       "page": "https://polyhaven.com/a/potted_plant_01",
       "quality": [
         {
-          "kind": "color",
-          "size": "1024x1024",
-          "psnr": 41.09,
-          "webpPsnr": 39.57,
-          "rdo": 2
-        },
-        {
           "kind": "linear",
-          "size": "1024x1024",
-          "psnr": 43.19,
-          "webpPsnr": 41.22,
-          "rdo": 2
-        },
-        {
-          "kind": "linear",
-          "size": "1024x1024",
-          "psnr": 45.63,
-          "webpPsnr": 44.14,
+          "size": "512x512",
+          "psnr": 44.07,
+          "webpPsnr": 42.44,
           "rdo": 3
         },
         {
           "kind": "color",
-          "size": "1024x1024",
-          "psnr": 42.96,
-          "webpPsnr": 41.74,
+          "size": "512x512",
+          "psnr": 41.14,
+          "webpPsnr": 39.18,
+          "rdo": 2
+        },
+        {
+          "kind": "color",
+          "size": "512x512",
+          "psnr": 40.27,
+          "webpPsnr": 37.92,
+          "rdo": 2
+        },
+        {
+          "kind": "linear",
+          "size": "512x512",
+          "psnr": 43.62,
+          "webpPsnr": 39.95,
           "rdo": 2
         },
         {
           "kind": "normal",
-          "size": "1024x1024",
-          "psnr": 40.17,
-          "webpPsnr": 37.01,
+          "size": "512x512",
+          "psnr": 36.8,
+          "webpPsnr": 31.91,
           "rdo": 0
         },
         {
           "kind": "normal",
-          "size": "1024x1024",
-          "psnr": 43.69,
-          "webpPsnr": 38.44,
+          "size": "512x512",
+          "psnr": 40.81,
+          "webpPsnr": 33.85,
           "rdo": 0
         }
       ]
@@ -215,46 +215,46 @@
       "page": "https://polyhaven.com/a/potted_plant_02",
       "quality": [
         {
+          "kind": "color",
+          "size": "512x512",
+          "psnr": 41.06,
+          "webpPsnr": 39.21,
+          "rdo": 2
+        },
+        {
           "kind": "linear",
-          "size": "1024x1024",
-          "psnr": 45.42,
-          "webpPsnr": 42.86,
+          "size": "512x512",
+          "psnr": 43.2,
+          "webpPsnr": 41.65,
           "rdo": 3
         },
         {
           "kind": "linear",
-          "size": "1024x1024",
-          "psnr": 45.67,
-          "webpPsnr": 43.13,
-          "rdo": 2
-        },
-        {
-          "kind": "color",
-          "size": "1024x1024",
-          "psnr": 42.07,
-          "webpPsnr": 40.96,
-          "rdo": 2
+          "size": "512x512",
+          "psnr": 44.69,
+          "webpPsnr": 42.58,
+          "rdo": 3
         },
         {
           "kind": "normal",
-          "size": "1024x1024",
-          "psnr": 43.27,
-          "webpPsnr": 40.16,
+          "size": "512x512",
+          "psnr": 41.6,
+          "webpPsnr": 35.24,
           "rdo": 0
         },
         {
           "kind": "color",
-          "size": "1024x1024",
-          "psnr": 43.07,
-          "webpPsnr": 40.11,
+          "size": "512x512",
+          "psnr": 41.03,
+          "webpPsnr": 37.9,
           "rdo": 1.25
         },
         {
           "kind": "normal",
-          "size": "1024x1024",
-          "psnr": 44.39,
-          "webpPsnr": 40.34,
-          "rdo": 0.75
+          "size": "512x512",
+          "psnr": 44.21,
+          "webpPsnr": 37.06,
+          "rdo": 0
         }
       ]
     },
@@ -493,37 +493,37 @@
       "quality": [
         {
           "kind": "normal",
-          "size": "1024x1024",
-          "psnr": 60.16,
-          "webpPsnr": 58.83,
+          "size": "512x512",
+          "psnr": 58.27,
+          "webpPsnr": 56.99,
           "rdo": 2
         },
         {
           "kind": "color",
-          "size": "1024x1024",
-          "psnr": 44.28,
-          "webpPsnr": 43.23,
-          "rdo": 3
-        },
-        {
-          "kind": "color",
-          "size": "1024x1024",
-          "psnr": 43.79,
-          "webpPsnr": 41.85,
+          "size": "512x512",
+          "psnr": 41.72,
+          "webpPsnr": 39.73,
           "rdo": 1.25
         },
         {
           "kind": "linear",
-          "size": "1024x1024",
-          "psnr": 41.08,
-          "webpPsnr": 37.36,
-          "rdo": 1.25
+          "size": "512x512",
+          "psnr": 40.39,
+          "webpPsnr": 31.12,
+          "rdo": 0.75
+        },
+        {
+          "kind": "color",
+          "size": "512x512",
+          "psnr": 44.04,
+          "webpPsnr": 41.94,
+          "rdo": 0.75
         },
         {
           "kind": "normal",
-          "size": "1024x1024",
-          "psnr": 45.63,
-          "webpPsnr": 36.75,
+          "size": "512x512",
+          "psnr": 43.6,
+          "webpPsnr": 28.2,
           "rdo": 0
         }
       ]
