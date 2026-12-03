@@ -8380,7 +8380,9 @@
               k = Math.min(1, maxTex / Math.max(w, h));
             return [Math.max(16, Math.round(w * k)), Math.max(16, Math.round(h * k))];
           };
-          const texIds = new Map();
+          // drawn textures are kept between calls (the export reads the scene twice)
+          const texIds = new Map(),
+            drawn = (window.__drawnTex ||= new Map());
           let nTex = 0;
           const textureFor = async (m) => {
             const map = m.map,
@@ -8390,6 +8392,13 @@
               key = `${map?.source.uuid}|${am?.source.uuid}|${tint}|${cut}`; // by image: tiling clones share one
             if (!map && !am) return null;
             if (texIds.has(key)) return texIds.get(key);
+            if (drawn.has(key) && drawn.get(key).max === maxTex) {
+              const d = drawn.get(key),
+                id = `tex${nTex++}`;
+              await emit({ type: "texture", id, ext: d.ext, data: d.data });
+              texIds.set(key, id);
+              return id;
+            }
             const [w, h] = dims(map || am),
               qm = new THREE.MeshBasicMaterial({ map: flat(map), alphaMap: flat(am), color: map ? m.color : 0xffffff, transparent: cut, toneMapped: false });
             quad.material = qm;
@@ -8402,6 +8411,7 @@
             qm.alphaMap?.dispose();
             qm.dispose();
             await emit({ type: "texture", id, ext: cut ? "png" : "jpg", data: url.split(",")[1] });
+            drawn.set(key, { ext: cut ? "png" : "jpg", data: url.split(",")[1], max: maxTex });
             texIds.set(key, id);
             return id;
           };
