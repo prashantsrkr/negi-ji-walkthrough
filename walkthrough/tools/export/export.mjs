@@ -52,11 +52,18 @@ let sink = null;
 await page.exposeFunction("__emit", (p) => sink(p));
 log("loading the walk-through with its scans and models (a few minutes in software rendering)");
 await page.goto(`http://127.0.0.1:${server.address().port}/index.html?export`);
-await page
-  .waitForFunction(() => typeof window.__sceneExport === "function" && window.walkthroughStatus && window.walkthroughStatus().done, null, { timeout: 30 * 60 * 1000, polling: 2000 })
-  .catch(() => {
-    throw new Error("The page did not finish loading. Page errors: " + errors.join(" | "));
-  });
+for (let last = "", tw = Date.now(); ; ) {
+  const st = await page.evaluate(() => (typeof window.__sceneExport === "function" && window.walkthroughStatus ? window.walkthroughStatus() : null)).catch(() => null);
+  if (st?.done) break;
+  const line = st ? `textures ${st.textures}, models ${st.models}, pending ${st.pending}` : "building";
+  if (line !== last || Date.now() - tw > 60000) {
+    log("  " + line);
+    last = line;
+    tw = Date.now();
+  }
+  if (Date.now() - t0 > 30 * 60 * 1000) throw new Error("The page did not finish loading. Page errors: " + errors.join(" | "));
+  await new Promise((r) => setTimeout(r, 3000));
+}
 const status = await page.evaluate(() => window.walkthroughStatus());
 log("loaded:", JSON.stringify(status));
 
@@ -65,7 +72,7 @@ async function extract(opts) {
   sink = (p) => {
     if (p.type === "texture") data.textures.set(p.id, p);
     else if (p.type === "material") data.materials.set(p.id, p);
-    else data.pieces.push(p);
+    else if (data.pieces.push(p) % 200 === 0) log(`  ${data.pieces.length} pieces read`);
   };
   const r = await page.evaluate((o) => window.__sceneExport(window.__emit, o), opts);
   log(`read ${r.pieces} pieces, ${r.materials} materials, ${r.textures} textures`);
