@@ -9346,6 +9346,7 @@
       }
       async function bootSequence() {
         if (RENDER_OK) return finishBoot(true);
+        if (EXPORT_MODE) return; // the SketchUp export reads the scene; nothing needs drawing
         const skip = document.getElementById("loaderSkip");
         skip.onclick = () => finishBoot(true);
         // the bake gives every material its shader defines: compile after it
