@@ -2050,6 +2050,7 @@
       const FURN_START = colliders.length;
       // Real CC0 models (desktop) replace some generated pieces once they load (see "MODELS").
       // A replaceable piece records its footprint here and stays as built until its model arrives.
+      const EXPORT_MODE = /[?&]export\b/.test(location.search); // tools/export (SketchUp)
       const DESKTOP_MODELS =
         !matchMedia("(hover: none) and (pointer: coarse)").matches && !/[?&]bake\b/.test(location.search);
       const REPLACE = [];
@@ -8332,7 +8333,226 @@
         }
       }
 
-      batchStatic();
+      if (!EXPORT_MODE) batchStatic(); // the SketchUp export keeps every piece separate
+      // Scene export for tools/export (SketchUp): only when the page is opened with ?export. The
+      // furniture stays as separate pieces (no static batching). Each piece is sent with its room,
+      // category and name, its triangles in world space (feet) and its materials; each texture is
+      // drawn once through three.js (so compressed scans, tints and cut-outs come out as plain
+      // images) and sent as a JPEG, or a PNG where it has transparency.
+      if (EXPORT_MODE)
+        window.__sceneExport = async (emit, { lowLeaves = false, maxTex = 1024 } = {}) => {
+          scene.updateMatrixWorld(true);
+          const b64 = (arr) => {
+            const u8 = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength);
+            let s = "";
+            for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+            return btoa(s);
+          };
+          // material names from the code's own dictionaries
+          const known = new Map();
+          for (const [dict, pre] of [[L, ""], [F, "f_"], [M, ""], [floorMat, "floor_"], [FIT, "fit_"]]) for (const k in dict) if (dict[k]?.isMaterial && !known.has(dict[k])) known.set(dict[k], pre + k);
+          const floorSet = new Set(Object.values(floorMat)),
+            frameSet = new Set([M.frame, M.glass, M.jamb, M.door, M.rail]),
+            leafSet = new Set([L.leaf1, L.leaf2, L.leaf3]);
+          // ---- textures: render each (texture, tint, cut-out) once ----
+          const tr = new THREE.WebGLRenderer({ preserveDrawingBuffer: true, alpha: true, antialias: false });
+          tr.outputColorSpace = THREE.SRGBColorSpace;
+          tr.toneMapping = THREE.NoToneMapping;
+          const tScene = new THREE.Scene(),
+            tCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 2),
+            quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
+          quad.position.z = -1;
+          tScene.add(quad);
+          const flat = (t) => {
+            if (!t) return null;
+            const c = t.clone();
+            c.repeat.set(1, 1);
+            c.offset.set(0, 0);
+            c.rotation = 0;
+            c.center.set(0, 0);
+            c.needsUpdate = true;
+            return c;
+          };
+          const dims = (t) => {
+            const im = t.image || t.source?.data,
+              w = im?.width || t.mipmaps?.[0]?.width || 256,
+              h = im?.height || t.mipmaps?.[0]?.height || 256,
+              k = Math.min(1, maxTex / Math.max(w, h));
+            return [Math.max(16, Math.round(w * k)), Math.max(16, Math.round(h * k))];
+          };
+          const texIds = new Map();
+          let nTex = 0;
+          const textureFor = async (m) => {
+            const map = m.map,
+              am = m.alphaMap,
+              cut = !!am || (m.alphaTest > 0 && map) || (m.transparent && map && m.opacity >= 0.98 && /png|alpha/i.test(map.name || "")),
+              tint = map ? m.color.getHexString() : "ffffff",
+              key = `${map?.source.uuid}|${am?.source.uuid}|${tint}|${cut}`; // by image: tiling clones share one
+            if (!map && !am) return null;
+            if (texIds.has(key)) return texIds.get(key);
+            const [w, h] = dims(map || am),
+              qm = new THREE.MeshBasicMaterial({ map: flat(map), alphaMap: flat(am), color: map ? m.color : 0xffffff, transparent: cut, toneMapped: false });
+            quad.material = qm;
+            tr.setSize(w, h, false);
+            tr.setClearColor(cut ? 0x000000 : 0xffffff, cut ? 0 : 1);
+            tr.render(tScene, tCam);
+            const url = tr.domElement.toDataURL(cut ? "image/png" : "image/jpeg", 0.9),
+              id = `tex${nTex++}`;
+            qm.map?.dispose();
+            qm.alphaMap?.dispose();
+            qm.dispose();
+            await emit({ type: "texture", id, ext: cut ? "png" : "jpg", data: url.split(",")[1] });
+            texIds.set(key, id);
+            return id;
+          };
+          // ---- materials ----
+          const matIds = new Map(),
+            _c = new THREE.Color();
+          let nMat = 0;
+          const materialFor = async (m) => {
+            if (matIds.has(m)) return matIds.get(m);
+            const glow = m.emissive && m.emissiveIntensity > 0 && m.emissive.getHex() !== 0;
+            const base = glow ? _c.copy(m.emissive) : m.color ? _c.copy(m.color) : _c.setHex(0x999999);
+            const tex = await textureFor(m),
+              name = (glow ? "LIGHT_" : "") + (known.get(m) || m.name || (tex ? "textured" : "colour_" + base.getHexString())),
+              id = `m${nMat++}`;
+            await emit({ type: "material", id, name, color: tex ? "ffffff" : base.getHexString(), tex, opacity: m.transparent ? Math.max(0.05, m.opacity) : 1, glow });
+            matIds.set(m, id);
+            return id;
+          };
+          // ---- pieces: top-level objects; plain container groups are opened up ----
+          const SKIP = new Set([sky, stars, labelGroup]),
+            pieces = [];
+          const collect = (o, cat) => {
+            if (!o.visible || SKIP.has(o) || o.isLight || o.isCamera || o.isPoints || o.isLine || o.isSprite) return;
+            const ident = o.position.lengthSq() < 1e-9 && o.rotation.x === 0 && o.rotation.y === 0 && o.rotation.z === 0 && o.scale.x === 1;
+            if (o === ceilGroup || o === roofGroup || (o.isGroup && !o.userData.modelId && ident)) {
+              for (const c of o.children) collect(c, o === ceilGroup ? "Ceilings" : o === roofGroup ? "Roof" : cat);
+              return;
+            }
+            pieces.push({ o, cat });
+          };
+          for (const c of scene.children) collect(c, null);
+          const roomAt = (x, z) => {
+            for (const room of ROOMS) for (const r of room.r) if (x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]) return room.n;
+            return "Exterior and site";
+          };
+          const LOW_LEAF = new THREE.OctahedronGeometry(1, 0),
+            box = new THREE.Box3(),
+            ctr = new THREE.Vector3(),
+            nm = new THREE.Matrix3(),
+            mw = new THREE.Matrix4(),
+            im = new THREE.Matrix4(),
+            v = new THREE.Vector3(),
+            counts = {};
+          let sent = 0;
+          for (const { o, cat } of pieces) {
+            const meshes = [];
+            o.traverse((x) => {
+              let vis = true;
+              for (let p = x; p && p !== o.parent; p = p.parent) if (!p.visible) vis = false;
+              if (vis && x.isMesh && x.material && !SKIP.has(x)) meshes.push(x);
+            });
+            if (!meshes.length) continue;
+            const out = [],
+              triByMat = new Map();
+            for (const x of meshes) {
+              const mats = Array.isArray(x.material) ? x.material : [x.material];
+              let g = x.geometry;
+              if ((lowLeaves && g === LEAF_G) || !g.attributes.position) g = g === LEAF_G ? LOW_LEAF : g;
+              const groups = g.groups.length && Array.isArray(x.material) ? g.groups : [{ start: 0, count: g.index ? g.index.count : g.attributes.position.count, materialIndex: 0 }];
+              const inst = x.isInstancedMesh ? x.count : 1;
+              for (const gr of groups) {
+                const m = mats[gr.materialIndex];
+                if (!m || !m.visible || m.colorWrite === false || m.blending === THREE.AdditiveBlending || (m.transparent && m.opacity < 0.02)) continue;
+                const P = g.attributes.position,
+                  N = g.attributes.normal,
+                  U = g.attributes.uv,
+                  idx = g.index ? g.index.array : null,
+                  start = gr.start,
+                  cnt = Math.min(gr.count, (idx ? idx.length : P.count) - start);
+                if (cnt < 3) continue;
+                // the vertices this group uses, once each
+                const remap = new Map(),
+                  order = [];
+                const tri = new Uint32Array(cnt);
+                for (let k = 0; k < cnt; k++) {
+                  const vi = idx ? idx[start + k] : start + k;
+                  let r = remap.get(vi);
+                  if (r === undefined) {
+                    r = order.length;
+                    remap.set(vi, r);
+                    order.push(vi);
+                  }
+                  tri[k] = r;
+                }
+                const nv = order.length,
+                  uvT = (m.map || m.alphaMap) && U ? (m.map || m.alphaMap) : null;
+                if (uvT) uvT.updateMatrix();
+                const pos = new Float32Array(nv * 3 * inst),
+                  nrm = new Float32Array(nv * 3 * inst),
+                  uv = U ? new Float32Array(nv * 2 * inst) : null,
+                  ix = new Uint32Array(cnt * inst);
+                for (let s = 0; s < inst; s++) {
+                  mw.copy(x.matrixWorld);
+                  if (x.isInstancedMesh) {
+                    x.getMatrixAt(s, im);
+                    mw.multiply(im);
+                  }
+                  nm.getNormalMatrix(mw);
+                  for (let k = 0; k < nv; k++) {
+                    const vi = order[k],
+                      o3 = (s * nv + k) * 3;
+                    v.fromBufferAttribute(P, vi).applyMatrix4(mw);
+                    pos[o3] = v.x;
+                    pos[o3 + 1] = v.y;
+                    pos[o3 + 2] = v.z;
+                    if (N) v.fromBufferAttribute(N, vi).applyMatrix3(nm).normalize();
+                    else v.set(0, 1, 0);
+                    nrm[o3] = v.x;
+                    nrm[o3 + 1] = v.y;
+                    nrm[o3 + 2] = v.z;
+                    if (uv) {
+                      v.set(U.getX(vi), U.getY(vi), 1);
+                      if (uvT) v.applyMatrix3(uvT.matrix);
+                      uv[(s * nv + k) * 2] = v.x;
+                      uv[(s * nv + k) * 2 + 1] = v.y;
+                    }
+                  }
+                  for (let k = 0; k < cnt; k++) ix[s * cnt + k] = tri[k] + s * nv;
+                }
+                const mid = await materialFor(m);
+                triByMat.set(m, (triByMat.get(m) || 0) + (cnt / 3) * inst);
+                out.push({ mat: mid, pos: b64(pos), nrm: b64(nrm), uv: uv ? b64(uv) : null, idx: b64(ix) });
+              }
+            }
+            if (!out.length) continue;
+            // where it is, what it is, what to call it
+            box.setFromObject(o).getCenter(ctr);
+            const room = roomAt(ctr.x, ctr.z),
+              main = [...triByMat].sort((a, b) => b[1] - a[1])[0][0],
+              id = o.userData.modelId;
+            const category =
+              cat ||
+              (id ? (/plant/.test(id) ? "Plants" : "Furniture and decor")
+              : floorSet.has(main) ? "Floors"
+              : main === M.wall || main === M.ext || main === M.slab ? "Walls"
+              : main === M.ceil ? "Ceilings"
+              : frameSet.has(main) ? "Doors, windows and railings"
+              : leafSet.has(main) || main === L.trunk ? "Plants"
+              : main.emissive && main.emissiveIntensity > 0 && main.emissive.getHex() !== 0 ? "Lighting"
+              : SOFT_MATS.has(main) ? "Soft furnishings"
+              : o.isGroup ? "Furniture and decor"
+              : "Built-in and finishes");
+            const label = id ? id.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : `${category.split(" ")[0]} (${known.get(main) || main.name || "custom"})`,
+              k = `${room}|${label}`;
+            counts[k] = (counts[k] || 0) + 1;
+            await emit({ type: "piece", room, category, name: `${label} ${counts[k]}`, meshes: out });
+            sent++;
+          }
+          tr.dispose();
+          return { pieces: sent, materials: nMat, textures: nTex };
+        };
 
       // Bake export for tools/bake (only when the page is opened with ?bake)
       if (/[?&]bake\b/.test(location.search))
@@ -8963,6 +9183,7 @@
             const { holder, m, b } = modelInstance(src[r.id], s, yaw);
             r.box.getCenter(c);
             m.position.set(c.x - (b.min.x + b.max.x) / 2, r.box.min.y - b.min.y, c.z - (b.min.z + b.max.z) / 2);
+            holder.userData.modelId = r.id;
             holder.position.copy(r.g.position).add(new THREE.Vector3(r.dx, 0, r.dz));
             holder.rotation.y = r.g.rotation.y;
             scene.add(holder);
@@ -8981,6 +9202,7 @@
               y = under ? under.max.y : 0;
             }
             m.position.set(-(b.min.x + b.max.x) / 2, -b.min.y, -(b.min.z + b.max.z) / 2);
+            holder.userData.modelId = d.id;
             holder.position.set(d.at[0], y + (d.lift || 0), d.at[1]);
             d.placedY = y;
             scene.add(holder);

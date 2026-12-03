@@ -24,6 +24,7 @@ walkthrough/
   tools/bake/         the light-baking tool (not needed on the server)
   tools/assets/       downloads the texture sets and models and encodes them (not needed on the server)
   tools/smoke/         headless smoke test of a built site (the Pages workflow runs it before deploying)
+  tools/export/        SketchUp Pro export: COLLADA files with textures, for editing and for renders
   tools/stamp-versions.mjs   writes content hashes into a deployed copy of index.html
 ```
 
@@ -208,6 +209,28 @@ The measured values are in `textures/textures.json` and `models/models.json`.
 
 The trade-off: higher fidelity costs bytes, so the first visit downloads more. With the versioned
 URLs above, later visits load everything from the browser cache.
+
+## Export for SketchUp Pro
+
+```
+cd tools/export && npm install && npm run export
+```
+
+Opens the walk-through headless with `?export` (the furniture stays as separate pieces there, no
+static batching), waits for the bake, the scans and the models, reads the scene and writes two
+COLLADA files, each zipped with its textures, into `tools/export/out/` (not committed):
+
+- `Negi_Ji_Home_edit.zip`: for working on the design. Dense pieces are simplified (meshoptimizer)
+  and plant leaves are low-poly.
+- `Negi_Ji_Home_render.zip`: full detail, for client renders (V-Ray, Enscape, D5 and the like).
+
+In SketchUp Pro: File > Import > COLLADA. Units are feet. Every piece is a named group inside a
+group per category (Walls, Floors, Ceilings, Doors windows and railings, Built-in and finishes,
+Furniture and decor, Soft furnishings, Plants, Lighting) inside a group per room. Textures carry
+their tints and cut-outs (drawn once through three.js, so compressed scans come out as plain JPEG
+or PNG). Lamps and LED strips use materials named `LIGHT_...`, to be made emissive in the renderer.
+The baked lighting, shader effects (fabric relief, glass reflections) and animation do not carry
+over; Soften/Smooth Edges after importing gives smooth cushions and curves.
 
 ## Change or re-download the textures and models
 

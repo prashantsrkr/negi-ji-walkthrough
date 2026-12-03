@@ -1,0 +1,13 @@
+{
+  "name": "walkthrough-sketchup-export",
+  "private": true,
+  "type": "module",
+  "description": "Exports the walkthrough's 3D scene for SketchUp Pro as COLLADA (.dae) with textures, in feet, grouped by room and category: a lighter file for editing and a full-detail file for rendering.",
+  "scripts": {
+    "export": "node export.mjs"
+  },
+  "dependencies": {
+    "adm-zip": "0.5.16",
+    "meshoptimizer": "0.22.0"
+  }
+}
