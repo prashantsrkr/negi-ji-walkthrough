@@ -116,6 +116,7 @@ function simplify(m, ratio, error, minTris) {
   const [idx] = MeshoptSimplifier.simplify(m.idx, m.pos, 3, target, error);
   return idx.length >= 3 ? compact({ ...m, idx }) : m;
 }
+const SOFT_NAMES = /linen|duvet|throw|fab|boucle|velvet|cotton|knit|sand|taupe|grey/i;
 function prepare(data, lod) {
   let before = 0,
     after = 0;
@@ -123,9 +124,16 @@ function prepare(data, lod) {
     p.meshes = p.meshes.map((s) => {
       let m = { mat: s.mat, pos: dec(s.pos, Float32Array), nrm: dec(s.nrm, Float32Array), uv: dec(s.uv, Float32Array), idx: dec(s.idx, Uint32Array) };
       before += m.idx.length / 3;
-      const leafy = /leaf/i.test(data.materials.get(m.mat)?.name || "");
-      if (lod === "edit" && !leafy) m = simplify(m, 0.25, 0.01, 200);
-      if (lod === "render") m = simplify(m, 0.5, 0.0015, 20000); // only the very dense scans, invisibly
+      const name = data.materials.get(m.mat)?.name || "",
+        procLeaf = /^leaf\d/.test(name); // the generated leaves are already low-poly in the light read
+      if (lod === "edit") {
+        if (p.model) m = simplify(m, 0.12, 0.04, 100); // scanned models (plants, cabinet, books): dense
+        else if (!procLeaf) m = simplify(m, SOFT_NAMES.test(name) ? 0.18 : 0.25, 0.012, 200);
+      }
+      if (lod === "render") {
+        if (p.model) m = simplify(m, 0.45, 0.003, 5000); // the scans carry far more detail than shows
+        else m = simplify(m, 0.5, 0.0015, 20000);
+      }
       after += m.idx.length / 3;
       return m;
     });

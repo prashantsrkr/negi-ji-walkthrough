@@ -220,9 +220,12 @@ Opens the walk-through headless with `?export` (the furniture stays as separate 
 static batching), waits for the bake, the scans and the models, reads the scene and writes two
 COLLADA files, each zipped with its textures, into `tools/export/out/` (not committed):
 
-- `Negi_Ji_Home_edit.zip`: for working on the design. Dense pieces are simplified (meshoptimizer)
-  and plant leaves are low-poly.
-- `Negi_Ji_Home_render.zip`: full detail, for client renders (V-Ray, Enscape, D5 and the like).
+- `Negi_Ji_Home_edit.zip`: for working on the design. Dense pieces are simplified (meshoptimizer;
+  the scanned models hardest) and plant leaves are low-poly: about 670k triangles, 17 MB.
+- `Negi_Ji_Home_render.zip`: full detail, for client renders (V-Ray, Enscape, D5 and the like); only
+  the scanned models are lightly simplified where it cannot show: about 2.3M triangles, 37 MB.
+
+The run takes about a minute (2,726 pieces, 98 textures).
 
 In SketchUp Pro: File > Import > COLLADA. Units are feet. Every piece is a named group inside a
 group per category (Walls, Floors, Ceilings, Doors windows and railings, Built-in and finishes,

@@ -8557,7 +8557,7 @@
             const label = id ? id.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : `${category.split(" ")[0]} (${known.get(main) || main.name || "custom"})`,
               k = `${room}|${label}`;
             counts[k] = (counts[k] || 0) + 1;
-            await emit({ type: "piece", room, category, name: `${label} ${counts[k]}`, meshes: out });
+            await emit({ type: "piece", room, category, name: `${label} ${counts[k]}`, model: !!id, meshes: out });
             sent++;
           }
           tr.dispose();
